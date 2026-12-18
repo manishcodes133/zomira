@@ -76,6 +76,18 @@ function RestaurantDetail({ restaurant }: { restaurant: Restaurant }) {
 
       <StatusBanner restaurant={restaurant} canEdit={canEdit} />
 
+      <Section title="Menu">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <p className="text-sm text-muted">Categories, dishes, photos, variants, add-ons and stock.</p>
+          <Link
+            to={`/partner/restaurants/${restaurant.id}/menu`}
+            className="rounded-lg border border-primary px-4 py-2 text-sm font-semibold text-primary-dark hover:bg-primary/5"
+          >
+            {canEdit ? "Manage menu" : "View menu"}
+          </Link>
+        </div>
+      </Section>
+
       {canSubmit && (
         <Section title="Submit for review">
           <p className="text-sm text-muted">

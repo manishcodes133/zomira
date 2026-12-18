@@ -12,6 +12,7 @@ const RestaurantListPage = lazy(() => import('@/features/restaurants/RestaurantL
 const NewRestaurantPage = lazy(() => import('@/features/restaurants/NewRestaurantPage'))
 const RestaurantDetailPage = lazy(() => import('@/features/restaurants/RestaurantDetailPage'))
 const ReviewQueuePage = lazy(() => import('@/features/admin/ReviewQueuePage'))
+const MenuPage = lazy(() => import('@/features/menu/MenuPage'))
 
 function PageFallback() {
   return <div className="p-10 text-center text-muted">Loading…</div>
@@ -49,6 +50,7 @@ const router = createBrowserRouter([
         children: [
           { path: 'partner/restaurants', element: withSuspense(<RestaurantListPage />) },
           { path: 'partner/restaurants/:id', element: withSuspense(<RestaurantDetailPage />) },
+          { path: 'partner/restaurants/:id/menu', element: withSuspense(<MenuPage />) },
         ],
       },
       {

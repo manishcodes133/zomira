@@ -9,6 +9,35 @@ PostgreSQL 17, accessed through SQLAlchemy 2.0 (async) with the psycopg 3 driver
 | `e6c72505c9bc` | Baseline (empty) |
 | `46ea0a53cba7` | Authentication, roles and permissions, refresh tokens. Seeds roles and permissions. |
 | `8ed5b6fca4ed` | Restaurants, operating hours, categories, cuisines, team members, audit log. Seeds the `restaurant_staff` role and restaurant permissions. |
+| `3f3b13d27540` | Menu management: food categories, dishes, variants, add-on groups and add-ons, stock levels. |
+
+### Menu tables (revision `3f3b13d27540`)
+
+**food_categories**: a restaurant's own menu sections. Unique on `(restaurant_id, name)`. Separate from the platform-wide `restaurant_categories`.
+
+**menu_items**: one row per dish.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `restaurant_id` | uuid, FK → restaurants, CASCADE | Indexed |
+| `food_category_id` | uuid, FK → food_categories, RESTRICT | A category with dishes cannot be deleted |
+| `name` | varchar(120) | |
+| `description` | text, nullable | |
+| `food_type` | varchar(10) | CHECK: `veg`, `non_veg`, `egg` |
+| `base_price` | numeric(10,2) | CHECK: greater than 0 |
+| `image_key` | varchar(255), nullable | Storage key. The URL is derived when the response is built. |
+| `is_available` | boolean | Manual switch |
+| `sort_order` | integer | |
+
+**menu_item_variants**: size or portion options. `price_delta` is numeric(10,2), CHECK `>= 0`. Unique on `(menu_item_id, name)`. Cascades from the dish.
+
+**menu_item_addon_groups**: selection rules. `min_select` CHECK `>= 0`, `max_select` CHECK `>= 1`, and `min_select <= max_select`. Unique on `(menu_item_id, name)`.
+
+**menu_item_addons**: options within a group. `price` numeric(10,2), CHECK `>= 0`. Unique on `(addon_group_id, name)`.
+
+**inventory**: stock per dish. `quantity` integer, nullable (NULL means not tracked), CHECK `>= 0`. `low_stock_threshold` integer, default 5. `menu_item_id` is unique, so each dish has at most one row. Orders decrement this table from Phase 07.
+
+Deleting a dish cascades to its variants, add-on groups, add-ons and inventory row. Images are removed from storage by the application after the commit, not by the database.
 
 ### Tables
 
@@ -115,7 +144,7 @@ From [masterprompt.md](masterprompt.md) §7. Each table is introduced in the pha
 | --- | --- | --- |
 | Identity | ~~users, roles, permissions, user_roles, refresh_tokens~~, user_addresses | 02 done; addresses in 06 |
 | Restaurants | ~~restaurants, restaurant_staff, restaurant_operating_hours, restaurant_categories, cuisines, restaurant_cuisines~~ | 03 done |
-| Menus | food_categories, menu_items, menu_item_variants, menu_item_addons, menu_item_addon_groups, inventory | 04 |
+| Menus | ~~food_categories, menu_items, menu_item_variants, menu_item_addons, menu_item_addon_groups, inventory~~ | 04 done |
 | Orders | carts, cart_items, orders, order_items, order_status_history | 06–07 |
 | Payments | payments, payment_webhook_events, refunds | 07 |
 | Delivery | delivery_partners, deliveries, delivery_status_history, delivery_locations | 09 |

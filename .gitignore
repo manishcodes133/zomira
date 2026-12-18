@@ -33,3 +33,6 @@ Thumbs.db
 *.log
 postgres_data/
 redis_data/
+
+# Local media uploads (development storage backend)
+backend/media/

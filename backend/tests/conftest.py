@@ -24,7 +24,7 @@ def db_reset() -> None:
     with psycopg.connect(sync_database_url(), autocommit=True) as conn:
         conn.execute(
             "TRUNCATE users, refresh_tokens, user_roles, restaurants, restaurant_staff, "
-            "restaurant_categories, cuisines, audit_logs CASCADE"
+            "restaurant_categories, cuisines, audit_logs, food_categories, menu_items, inventory CASCADE"
         )
 
 

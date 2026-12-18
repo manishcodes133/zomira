@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -33,7 +33,26 @@ class Settings(BaseSettings):
     # JSON list, e.g. CORS_ORIGINS='["http://localhost:5173"]'
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173"])
 
+    # Object storage for menu images. "local" writes to MEDIA_LOCAL_DIR and serves files through the API
+    # (development only). "s3" uses any S3-compatible service (AWS S3, MinIO, Cloudflare R2, ...).
+    storage_backend: Literal["local", "s3"] = "local"
+    media_local_dir: str = "media"
+    s3_bucket: str | None = None
+    s3_region: str = "ap-south-1"
+    # Set for S3-compatible services other than AWS, e.g. http://minio:9000
+    s3_endpoint_url: str | None = None
+    s3_access_key_id: SecretStr | None = None
+    s3_secret_access_key: SecretStr | None = None
+    # Browser-facing base URL for stored objects. The key is appended, e.g. https://cdn.example.com/menu/...
+    media_public_base_url: str = "/api/media"
+
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+
+    @model_validator(mode="after")
+    def _check_s3(self) -> "Settings":
+        if self.storage_backend == "s3" and not self.s3_bucket:
+            raise ValueError("S3_BUCKET is required when STORAGE_BACKEND=s3.")
+        return self
 
 
 @lru_cache

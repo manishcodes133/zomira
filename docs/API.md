@@ -66,6 +66,12 @@ Unexpected failures return `500` with code `internal_error` and a generic messag
 | 409 | `already_staff` | Invite targets someone already on the team |
 | 422 | `restaurant_incomplete` | Submission blocked. `details.missing` lists what to fix. |
 | 422 | `invalid_reference` | A category or cuisine id is unknown or inactive |
+| 409 | `category_not_empty` | Menu category still has dishes. Move or delete them first. |
+| 409 | `menu_name_taken` | Duplicate name within the same category, option group, or dish |
+| 422 | `invalid_addon_rule` | Add-on group minimum is above its maximum, or the maximum is below 1 |
+| 413 | `image_too_large` | Image upload is over 5 MB |
+| 422 | `unsupported_image` | Upload is not a JPEG, PNG or WebP (checked from the file contents, not the header) |
+| 503 | `service_unavailable` | Image storage failed. The provider error is logged, not returned. |
 
 ## Health
 
@@ -301,6 +307,87 @@ Categories and cuisines are reference data.
 - `GET /api/admin/catalog/categories`, `GET /api/admin/catalog/cuisines`: all items, including inactive. Requires `admin:catalog:manage`.
 - `POST /api/admin/catalog/{categories|cuisines}`: `{ "name": "..." }` (2–60 characters). `201`. `409` `catalog_name_taken`.
 - `PATCH /api/admin/catalog/{categories|cuisines}/{id}`: `{ "name"?, "is_active"? }`. Changes are audited.
+
+## Menu
+
+The menu belongs to one restaurant. Reads need `restaurant:view` and membership (owner, manager, staff, or platform reviewer). Writes need `restaurant:manage` and owner or manager membership. Staff see a read-only menu. Writes need the CSRF header.
+
+Every lookup is scoped to the restaurant in the path. A dish, variant or add-on from another restaurant, or from another dish, returns `404`.
+
+### Menu tree
+
+`GET /api/restaurants/{id}/menu` returns every category with its dishes, variants, add-on groups and stock in one response:
+
+```json
+{
+  "categories": [
+    {
+      "id": "...", "name": "Starters", "sort_order": 0,
+      "items": [
+        {
+          "id": "...", "food_category_id": "...", "name": "Paneer Tikka",
+          "description": "Charred cottage cheese", "food_type": "veg",
+          "base_price": "249.00", "image_url": "/api/media/menu/.../photo.jpg",
+          "is_available": true, "in_stock": false, "orderable": false,
+          "sort_order": 0,
+          "inventory": { "quantity": 0, "low_stock_threshold": 5 },
+          "variants": [{ "id": "...", "name": "Large", "price_delta": "80.00", "is_available": true, "sort_order": 0 }],
+          "addon_groups": [
+            {
+              "id": "...", "name": "Extras", "min_select": 0, "max_select": 2, "sort_order": 0,
+              "addons": [{ "id": "...", "name": "Mint chutney", "price": "30.00", "is_available": true, "sort_order": 0 }]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+- `food_type`: `veg`, `non_veg` or `egg`.
+- Money fields are decimal strings in rupees.
+- **`orderable`** is `true` only when the manual switch (`is_available`) is on and stock is not zero. Customer ordering (Phase 06) checks this field. `in_stock` is `false` only when a tracked quantity is `0`. An untracked item (`inventory` null, or `quantity` null) is always in stock.
+- The whole tree is returned without pagination. This suits the menu sizes a single restaurant has. Revisit it if a menu grows past a few hundred dishes.
+
+### Categories
+
+- `POST /api/restaurants/{id}/menu/categories`: `{ "name", "sort_order"? }`. `201`. `409` `menu_name_taken`.
+- `PATCH /api/restaurants/{id}/menu/categories/{category_id}`: `{ "name"?, "sort_order"? }`. `200`.
+- `DELETE /api/restaurants/{id}/menu/categories/{category_id}`: `204`. `409` `category_not_empty` while it has dishes.
+
+### Dishes
+
+- `POST /api/restaurants/{id}/menu/items`: `{ "food_category_id", "name", "description"?, "food_type", "base_price", "is_available"?, "sort_order"? }`. `201` with the dish. `422` `invalid_reference` if the category is not in this restaurant.
+- `PATCH /api/restaurants/{id}/menu/items/{item_id}`: any of the fields above. Required fields cannot be `null`. Send `is_available: false` to take a dish off the menu.
+- `DELETE /api/restaurants/{id}/menu/items/{item_id}`: `204`. Removes the dish's variants, add-ons, stock and image.
+- `PUT /api/restaurants/{id}/menu/items/{item_id}/image`: multipart form, field `file`. JPEG, PNG or WebP up to 5 MB. The type comes from the file's leading bytes, not the `Content-Type` header. Replaces any earlier image and deletes the old object. Returns the dish.
+- `DELETE /api/restaurants/{id}/menu/items/{item_id}/image`: removes the image. Returns the dish.
+
+### Stock
+
+- `PUT /api/restaurants/{id}/menu/items/{item_id}/inventory`: `{ "quantity": 12 | null, "low_stock_threshold"?: 5 }`. `null` quantity means not tracked. `0` means sold out. Returns the dish.
+
+### Variants
+
+Under `/api/restaurants/{id}/menu/items/{item_id}/variants`:
+
+- `POST`: `{ "name", "price_delta"?, "is_available"?, "sort_order"? }`. `201` with the dish. `409` `menu_name_taken` for a duplicate name on this dish.
+- `PATCH /{variant_id}` and `DELETE /{variant_id}`.
+
+### Add-on groups and add-ons
+
+Under `/api/restaurants/{id}/menu/items/{item_id}/addon-groups`:
+
+- `POST`: `{ "name", "min_select"?, "max_select"?, "sort_order"? }`. A minimum of `1` or more makes the group required. `422` `invalid_addon_rule` if the minimum is above the maximum.
+- `PATCH /{group_id}`: the rule is checked on the merged values, so changing only one side cannot break it.
+- `DELETE /{group_id}`: removes the group and its add-ons.
+- `POST /{group_id}/addons`: `{ "name", "price"?, "is_available"?, "sort_order"? }`.
+- `PATCH /{group_id}/addons/{addon_id}` and `DELETE /{group_id}/addons/{addon_id}`.
+
+### Media
+
+`GET /api/media/{key}` serves stored images **only when `STORAGE_BACKEND=local`**, for development. Production serves images from the bucket or CDN at `MEDIA_PUBLIC_BASE_URL`. Keys that escape the storage directory return `404`.
 
 ## Platform review
 

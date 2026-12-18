@@ -22,7 +22,7 @@ The complete functional specification is [masterprompt.md](masterprompt.md) (sec
 | 01 | Project foundation: repo, frontend and backend skeletons, PostgreSQL, Compose, config, Alembic, health endpoints | **Complete** |
 | 02 | Authentication and authorization: register, login, logout, refresh rotation, roles and permissions, profiles, protected routes | **Complete** |
 | 03 | Restaurant management: registration as draft, submission and admin approval, profiles, operating hours, categories and cuisines, staff invitations, audit log | **Complete** (see limitations below) |
-| 04 | Menu management | Not started |
+| 04 | Menu management: categories, dishes, variants, add-ons, images in S3-compatible storage, availability, stock | **Complete** (see limitations below) |
 | 05 | Customer experience | Not started |
 | 06 | Cart and checkout | Not started |
 | 07 | Orders and payments | Not started |
@@ -32,10 +32,15 @@ The complete functional specification is [masterprompt.md](masterprompt.md) (sec
 | 11 | Super admin | Not started |
 | 12 | Production readiness | Not started |
 
-## Known limits after Phase 03
+## Known limits after Phase 04
 
 - No public restaurant listing or search. That arrives in Phase 05.
-- No image upload. Images need object storage, introduced in Phase 04.
+- Images are stored as uploaded. There is no resizing or re-encoding yet, so a large photo is served at its original size.
+- Restaurant logo and cover images are not implemented yet, only dish photos.
+- The S3 storage backend is tested against an in-process S3 mock (moto), not a live bucket. Run one end-to-end upload against your real bucket before production.
+- Local storage (`STORAGE_BACKEND=local`) is for development only. It does not work across several API instances.
+- Stock is set manually. Orders do not decrement it until Phase 07.
+- The menu tree is returned in full, without pagination.
 - Overnight opening hours (closing after midnight) are not supported.
 - Ownership transfer is not supported.
 - Team management and the catalog are available through the API only. The dashboard screens are not built yet.
