@@ -389,6 +389,76 @@ Under `/api/restaurants/{id}/menu/items/{item_id}/addon-groups`:
 
 `GET /api/media/{key}` serves stored images **only when `STORAGE_BACKEND=local`**, for development. Production serves images from the bucket or CDN at `MEDIA_PUBLIC_BASE_URL`. Keys that escape the storage directory return `404`.
 
+## Discovery and favourites
+
+Public discovery endpoints need no sign-in. For a signed-in customer each restaurant also carries `is_favourite`. For a visitor it is `null`, and the frontend shows the heart as a sign-in prompt.
+
+Only restaurants with status `approved` are ever returned. Drafts, pending, rejected and suspended restaurants return `404` on their page and are left out of every list.
+
+### Restaurant card
+
+```json
+{
+  "id": "uuid",
+  "slug": "menu-showcase-1a2b3c",
+  "name": "Menu Showcase",
+  "city": "Mumbai",
+  "price_category": 2,
+  "avg_prep_time_minutes": 25,
+  "min_order_amount": "150.00",
+  "cuisines": [{ "id": "uuid", "name": "North Indian", "slug": "north-indian" }],
+  "is_accepting_orders": true,
+  "is_open_now": true,
+  "is_favourite": null
+}
+```
+
+`is_open_now` is `true` only when the restaurant is accepting orders **and** the current time falls inside one of its opening windows. The clock is Asia/Kolkata (IST), not the server's timezone. Opening time is inclusive and closing time is exclusive. Overnight windows are not supported.
+
+### `GET /api/public/home`
+
+Homepage sections. Each list is capped, so the response stays small.
+
+- `categories` and `cuisines`: `{ id, name, slug, restaurant_count }`, counting approved restaurants only.
+- `open_now`: up to 8 restaurant cards open right now, by name.
+- `newly_added`: up to 8 restaurant cards, most recently approved first.
+
+### `GET /api/public/restaurants`
+
+Search and filter approved restaurants. Results are paginated with `limit` (1 to 100, default 20) and `offset`. The response is `{ items, total, limit, offset }`.
+
+| Parameter | Meaning |
+| --- | --- |
+| `q` | Case-insensitive substring match against restaurant names, dish names, cuisine names and category names. Up to 100 characters. `%` and `_` are matched literally. |
+| `cuisine` | Repeatable cuisine slug. A restaurant matches when it has **any** of the listed cuisines. Up to 10 values. |
+| `category` | Repeatable category slug, same rule as `cuisine`. Up to 10 values. |
+| `price` | Repeatable price category, each `1` to `4`. A restaurant matches when it is in **any** of the listed categories. |
+| `has_veg` | `true` returns restaurants with at least one **available** vegetarian dish. |
+| `open_now` | `true` returns restaurants that are open right now (same rule as `is_open_now`). |
+| `sort` | `name` (default), `prep_time`, `price_low` or `price_high`. Ties are broken by name. |
+
+Filters combine with AND across parameter types. Repeated values inside one parameter combine with OR.
+
+Search is a substring match, not full-text search. It has no typo tolerance and no relevance ranking.
+
+### `GET /api/public/restaurants/{slug}`
+
+The restaurant page: the card plus `description`, `phone`, the address fields, `categories`, `operating_hours` (seven entries, `day_of_week` 0 is Monday, `null` times for closed days) and `menu`.
+
+`menu` has the same shape as the menu tree. Each dish carries `orderable`, so sold-out dishes are shown greyed out rather than hidden. Variants and add-on groups are read-only here. Ordering is not built yet.
+
+Unknown or non-public slugs return `404`.
+
+### Favourites
+
+Saving a restaurant needs a signed-in customer (`profile:read`). Anonymous callers get `401`, and an unsafe request with cookies but no CSRF header gets `403`. The same rules apply to all three endpoints below.
+
+- `GET /api/favourites?limit=&offset=`: saved restaurants as a paginated list of cards, with `is_favourite` set to `true`.
+- `PUT /api/favourites/{restaurant_id}`: save a restaurant. `204`. Saving twice is safe. A restaurant that is not publicly visible returns `404`, so suspended or unapproved restaurants cannot be saved.
+- `DELETE /api/favourites/{restaurant_id}`: remove a saved restaurant. `204`. Removing one that is not saved is also `204`.
+
+A restaurant that is suspended later disappears from the favourites list. It is not deleted, so it reappears if it is reactivated.
+
 ## Platform review
 
 All routes require `admin:restaurants:review`.

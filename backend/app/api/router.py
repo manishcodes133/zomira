@@ -5,6 +5,8 @@ from app.api.health import router as health_router
 from app.modules.auth.router import router as auth_router
 from app.modules.catalog.router import admin_router as catalog_admin_router
 from app.integrations.storage.router import router as media_router
+from app.modules.discovery.router import router as discovery_router
+from app.modules.favourites.router import router as favourites_router
 from app.modules.catalog.router import public_router as catalog_router
 from app.modules.inventory.router import router as inventory_router
 from app.modules.menus.options_router import router as menu_options_router
@@ -29,3 +31,5 @@ api_router.include_router(menu_router)
 api_router.include_router(menu_options_router)
 api_router.include_router(inventory_router)
 api_router.include_router(media_router)
+api_router.include_router(discovery_router)
+api_router.include_router(favourites_router)

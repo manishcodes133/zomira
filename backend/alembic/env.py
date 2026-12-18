@@ -10,6 +10,7 @@ from app.core.database import Base
 from app.modules.admin import models as _admin_models  # noqa: F401
 from app.modules.auth import models as _auth_models  # noqa: F401
 from app.modules.catalog import models as _catalog_models  # noqa: F401
+from app.modules.favourites import models as _favourite_models  # noqa: F401
 from app.modules.inventory import models as _inventory_models  # noqa: F401
 from app.modules.menus import models as _menu_models  # noqa: F401
 from app.modules.restaurant_staff import models as _staff_models  # noqa: F401

@@ -59,6 +59,10 @@ class MenuService:
 
     async def tree(self, restaurant_id: uuid.UUID, user: User) -> MenuOut:
         await resolve_access(self._session, restaurant_id, user)
+        return await self.public_tree(restaurant_id)
+
+    async def public_tree(self, restaurant_id: uuid.UUID) -> MenuOut:
+        """The menu without an access check. Callers must have verified the restaurant is publicly visible."""
         categories = await self._repo.list_tree(restaurant_id)
         inventory = await self._repo.inventory_for_restaurant(restaurant_id)
         out: list[CategoryWithItems] = []

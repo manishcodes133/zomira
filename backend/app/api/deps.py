@@ -56,6 +56,17 @@ async def get_current_user(request: Request, session: DbSession) -> User:
 CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
+async def get_optional_user(request: Request, session: DbSession) -> User | None:
+    """The signed-in user, or None for visitors. Public pages use this only for personal flags such as favourites."""
+    try:
+        return await get_current_user(request, session)
+    except (UnauthorizedError, ForbiddenError):
+        return None
+
+
+OptionalUser = Annotated[User | None, Depends(get_optional_user)]
+
+
 def require_permissions(*codes: str) -> Callable[..., Coroutine[Any, Any, User]]:
     """Dependency factory: the caller must hold every listed permission. Enforced server-side only."""
     required = frozenset(codes)

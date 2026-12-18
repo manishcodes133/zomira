@@ -23,7 +23,7 @@ The complete functional specification is [masterprompt.md](masterprompt.md) (sec
 | 02 | Authentication and authorization: register, login, logout, refresh rotation, roles and permissions, profiles, protected routes | **Complete** |
 | 03 | Restaurant management: registration as draft, submission and admin approval, profiles, operating hours, categories and cuisines, staff invitations, audit log | **Complete** (see limitations below) |
 | 04 | Menu management: categories, dishes, variants, add-ons, images in S3-compatible storage, availability, stock | **Complete** (see limitations below) |
-| 05 | Customer experience | Not started |
+| 05 | Customer experience: homepage, search and filters, restaurant page with menu, favourites | **Complete** (see limitations below) |
 | 06 | Cart and checkout | Not started |
 | 07 | Orders and payments | Not started |
 | 08 | Restaurant dashboard | Not started |
@@ -32,9 +32,21 @@ The complete functional specification is [masterprompt.md](masterprompt.md) (sec
 | 11 | Super admin | Not started |
 | 12 | Production readiness | Not started |
 
+## Known limits after Phase 05
+
+- No ratings or reviews, so there are no "top rated" sections and no rating sort.
+- No location selector, maps or distance sorting. Restaurants show their city only.
+- Restaurant logo and cover images are not built. Restaurant cards show a branded initial tile instead of a photo. Dish photos appear where a dish has one.
+- Recommended dishes are not built.
+- Search is a case-insensitive substring match, not full-text search. It has no typo tolerance and no relevance ranking.
+- "Open now" uses the restaurant's hours in Asia/Kolkata and its accepting-orders switch. It has no holiday calendar and no overnight hours.
+- "Has veg" means the restaurant has at least one available vegetarian dish, not that the whole menu is vegetarian.
+- Favourites reuse the `profile:read` permission. No separate permission code was added.
+- Listings paginate by offset. Very deep pages are slower than keyset pagination would be.
+- Restaurant pages show variants and add-ons read-only. Customers cannot add dishes to a cart until Phase 06.
+
 ## Known limits after Phase 04
 
-- No public restaurant listing or search. That arrives in Phase 05.
 - Images are stored as uploaded. There is no resizing or re-encoding yet, so a large photo is served at its original size.
 - Restaurant logo and cover images are not implemented yet, only dish photos.
 - The S3 storage backend is tested against an in-process S3 mock (moto), not a live bucket. Run one end-to-end upload against your real bucket before production.

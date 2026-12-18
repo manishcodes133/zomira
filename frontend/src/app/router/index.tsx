@@ -13,6 +13,9 @@ const NewRestaurantPage = lazy(() => import('@/features/restaurants/NewRestauran
 const RestaurantDetailPage = lazy(() => import('@/features/restaurants/RestaurantDetailPage'))
 const ReviewQueuePage = lazy(() => import('@/features/admin/ReviewQueuePage'))
 const MenuPage = lazy(() => import('@/features/menu/MenuPage'))
+const RestaurantsPage = lazy(() => import('@/features/discovery/RestaurantsPage'))
+const RestaurantProfilePage = lazy(() => import('@/features/discovery/RestaurantProfilePage'))
+const FavouritesPage = lazy(() => import('@/features/discovery/FavouritesPage'))
 
 function PageFallback() {
   return <div className="p-10 text-center text-muted">Loading…</div>
@@ -41,9 +44,14 @@ const router = createBrowserRouter([
       { index: true, element: withSuspense(<HomePage />) },
       { path: 'login', element: withSuspense(<LoginPage />) },
       { path: 'register', element: withSuspense(<RegisterPage />) },
+      { path: 'restaurants', element: withSuspense(<RestaurantsPage />) },
+      { path: 'restaurants/:slug', element: withSuspense(<RestaurantProfilePage />) },
       {
         element: <ProtectedRoute />,
-        children: [{ path: 'account', element: withSuspense(<AccountPage />) }],
+        children: [
+          { path: 'account', element: withSuspense(<AccountPage />) },
+          { path: 'account/favourites', element: withSuspense(<FavouritesPage />) },
+        ],
       },
       {
         element: <ProtectedRoute requiredPermission="restaurant:view" />,

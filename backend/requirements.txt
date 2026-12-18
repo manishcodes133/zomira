@@ -11,3 +11,4 @@ pyjwt==2.15.1
 email-validator==2.4.0
 boto3==1.45.3
 python-multipart==0.0.37
+tzdata==2026.6  # IANA zones for India (Windows has no system zone database)

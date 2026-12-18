@@ -10,6 +10,11 @@ PostgreSQL 17, accessed through SQLAlchemy 2.0 (async) with the psycopg 3 driver
 | `46ea0a53cba7` | Authentication, roles and permissions, refresh tokens. Seeds roles and permissions. |
 | `8ed5b6fca4ed` | Restaurants, operating hours, categories, cuisines, team members, audit log. Seeds the `restaurant_staff` role and restaurant permissions. |
 | `3f3b13d27540` | Menu management: food categories, dishes, variants, add-on groups and add-ons, stock levels. |
+| `ec807d9afc7b` | Favourites: customers' saved restaurants. |
+
+### Favourites table (revision `ec807d9afc7b`)
+
+**favourites**: one row per customer and saved restaurant. The primary key is `(user_id, restaurant_id)`, so saving twice cannot create a duplicate. Both foreign keys cascade on delete. There is an index on `restaurant_id`. Discovery does not add extra columns here: visibility and open state come from the restaurant itself.
 
 ### Menu tables (revision `3f3b13d27540`)
 
@@ -148,7 +153,7 @@ From [masterprompt.md](masterprompt.md) §7. Each table is introduced in the pha
 | Orders | carts, cart_items, orders, order_items, order_status_history | 06–07 |
 | Payments | payments, payment_webhook_events, refunds | 07 |
 | Delivery | delivery_partners, deliveries, delivery_status_history, delivery_locations | 09 |
-| Engagement | coupons, coupon_redemptions, favourites, reviews, notifications | 05–11 |
+| Engagement | coupons, coupon_redemptions, ~~favourites~~, reviews, notifications | 05 (favourites done), 11 |
 | Administration | platform_settings, restaurant_commissions, audit_logs | 11 |
 
 ## Common commands
