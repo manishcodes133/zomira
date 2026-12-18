@@ -1,0 +1,69 @@
+import { lazy, Suspense, type ReactNode } from 'react'
+import { createBrowserRouter, Link, RouterProvider } from 'react-router'
+import { RootLayout } from '@/app/layouts/RootLayout'
+import { ProtectedRoute } from '@/features/auth/ProtectedRoute'
+
+// Route-level code splitting: each page is its own chunk.
+const HomePage = lazy(() => import('@/features/home/HomePage'))
+const LoginPage = lazy(() => import('@/features/auth/LoginPage'))
+const RegisterPage = lazy(() => import('@/features/auth/RegisterPage'))
+const AccountPage = lazy(() => import('@/features/account/AccountPage'))
+const RestaurantListPage = lazy(() => import('@/features/restaurants/RestaurantListPage'))
+const NewRestaurantPage = lazy(() => import('@/features/restaurants/NewRestaurantPage'))
+const RestaurantDetailPage = lazy(() => import('@/features/restaurants/RestaurantDetailPage'))
+const ReviewQueuePage = lazy(() => import('@/features/admin/ReviewQueuePage'))
+
+function PageFallback() {
+  return <div className="p-10 text-center text-muted">Loading…</div>
+}
+
+function withSuspense(page: ReactNode) {
+  return <Suspense fallback={<PageFallback />}>{page}</Suspense>
+}
+
+function NotFoundPage() {
+  return (
+    <section className="flex flex-col items-center gap-4 px-4 py-24 text-center">
+      <h1 className="text-3xl font-extrabold">Page not found</h1>
+      <p className="text-muted">The page you are looking for does not exist.</p>
+      <Link to="/" className="font-semibold text-primary-dark underline underline-offset-4">
+        Back to home
+      </Link>
+    </section>
+  )
+}
+
+const router = createBrowserRouter([
+  {
+    element: <RootLayout />,
+    children: [
+      { index: true, element: withSuspense(<HomePage />) },
+      { path: 'login', element: withSuspense(<LoginPage />) },
+      { path: 'register', element: withSuspense(<RegisterPage />) },
+      {
+        element: <ProtectedRoute />,
+        children: [{ path: 'account', element: withSuspense(<AccountPage />) }],
+      },
+      {
+        element: <ProtectedRoute requiredPermission="restaurant:view" />,
+        children: [
+          { path: 'partner/restaurants', element: withSuspense(<RestaurantListPage />) },
+          { path: 'partner/restaurants/:id', element: withSuspense(<RestaurantDetailPage />) },
+        ],
+      },
+      {
+        element: <ProtectedRoute requiredPermission="restaurant:create" />,
+        children: [{ path: 'partner/restaurants/new', element: withSuspense(<NewRestaurantPage />) }],
+      },
+      {
+        element: <ProtectedRoute requiredPermission="admin:restaurants:review" />,
+        children: [{ path: 'admin/restaurants', element: withSuspense(<ReviewQueuePage />) }],
+      },
+      { path: '*', element: <NotFoundPage /> },
+    ],
+  },
+])
+
+export function AppRouter() {
+  return <RouterProvider router={router} />
+}

@@ -1,0 +1,23 @@
+from fastapi import APIRouter, Depends
+
+from app.api.deps import verify_csrf
+from app.api.health import router as health_router
+from app.modules.auth.router import router as auth_router
+from app.modules.catalog.router import admin_router as catalog_admin_router
+from app.modules.catalog.router import public_router as catalog_router
+from app.modules.restaurant_staff.router import router as staff_router
+from app.modules.restaurants.admin_router import router as restaurant_admin_router
+from app.modules.restaurants.router import router as restaurants_router
+from app.modules.users.router import router as users_router
+
+# Aggregates all HTTP routers. Mounted under /api in app.main.
+# verify_csrf applies to every route: it only acts on state-changing requests that carry session cookies.
+api_router = APIRouter(dependencies=[Depends(verify_csrf)])
+api_router.include_router(health_router)
+api_router.include_router(auth_router)
+api_router.include_router(users_router)
+api_router.include_router(restaurants_router)
+api_router.include_router(staff_router)
+api_router.include_router(restaurant_admin_router)
+api_router.include_router(catalog_router)
+api_router.include_router(catalog_admin_router)

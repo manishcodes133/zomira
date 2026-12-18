@@ -2,7 +2,7 @@
 
 **Cravings Deserve Better.** A multi-restaurant food ordering and delivery platform for India.
 
-Status: **Phase 01 (Project foundation) complete.** Authentication, restaurants, ordering, payments and delivery are not implemented yet. See [docs/PRD.md](docs/PRD.md) for the roadmap.
+Status: **Phase 03 (Restaurant management) complete.** Sign-up, sign-in, sessions with rotating refresh tokens, roles and permissions, and profiles work. Restaurants can register, submit for review, and be approved by an admin. Owners manage hours, categories, cuisines and staff. Public listings, menus, ordering, payments and delivery are not implemented yet. See [docs/PRD.md](docs/PRD.md) for the roadmap.
 
 ## Stack
 
@@ -22,6 +22,8 @@ cp .env.example .env            # PowerShell: Copy-Item .env.example .env
 docker compose up --build -d
 docker compose exec backend alembic upgrade head
 ```
+
+The `.env` file must define `JWT_SECRET_KEY` (see `.env.example`). Then open http://localhost:5173, create an account and sign in.
 
 | Service | URL |
 | --- | --- |

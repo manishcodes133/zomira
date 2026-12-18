@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="ZOMIRA">
+  <rect width="64" height="64" rx="16" fill="#F06432"/>
+  <path d="M18 22h28l-18 20h18v4H18v-4l18-20H18z" fill="#FFF8F2"/>
+  <circle cx="50" cy="14" r="4" fill="#F4B740"/>
+</svg>

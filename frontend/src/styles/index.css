@@ -1,0 +1,35 @@
+@import "tailwindcss";
+
+/*
+ * ZOMIRA design tokens. Single source of truth for brand colours.
+ * Use these utilities (bg-primary, text-secondary, ...) instead of hard-coded hex values.
+ */
+@theme {
+  --font-sans: "Plus Jakarta Sans", Inter, ui-sans-serif, system-ui, sans-serif;
+
+  --color-primary: #F06432;
+  --color-primary-dark: #DB4C25;
+  --color-secondary: #202124;
+  --color-background: #FFF8F2;
+  --color-surface: #FFFFFF;
+  --color-success: #20A464;
+  --color-warning: #F4B740;
+  --color-error: #DC3545;
+  --color-muted: #777777;
+
+  --radius-card: 1rem;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-background text-secondary font-sans antialiased;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-primary;
+  }
+}

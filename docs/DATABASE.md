@@ -1,0 +1,132 @@
+# Database
+
+PostgreSQL 17, accessed through SQLAlchemy 2.0 (async) with the psycopg 3 driver. Schema changes go through Alembic migrations only.
+
+## Current schema
+
+| Revision | Description |
+| --- | --- |
+| `e6c72505c9bc` | Baseline (empty) |
+| `46ea0a53cba7` | Authentication, roles and permissions, refresh tokens. Seeds roles and permissions. |
+| `8ed5b6fca4ed` | Restaurants, operating hours, categories, cuisines, team members, audit log. Seeds the `restaurant_staff` role and restaurant permissions. |
+
+### Tables
+
+Restaurant tables (revision `8ed5b6fca4ed`):
+
+**restaurants**: one row per restaurant.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | uuid, PK | |
+| `owner_user_id` | uuid, FK → users | Indexed. Ownership is not transferable yet. |
+| `slug` | varchar, unique | Generated from the name, with a random 6-hex suffix |
+| `name`, `phone`, `address_line1`, `city`, `state`, `postal_code` | varchar | Required on registration |
+| `description`, `email`, `address_line2` | varchar, nullable | |
+| `latitude`, `longitude` | numeric(9,6), nullable | Sent together; the API rejects one without the other |
+| `fssai_license_number` | varchar(14), nullable | Required before submission |
+| `gst_number` | varchar(15), nullable | |
+| `price_category` | smallint | 1–4 |
+| `avg_prep_time_minutes` | integer | 5–180 |
+| `min_order_amount` | numeric(10,2) | |
+| `currency` | varchar(3) | Default `INR` |
+| `status` | varchar | CHECK: `draft`, `pending_approval`, `approved`, `rejected`, `suspended` |
+| `is_accepting_orders` | boolean | Forced to `false` on rejection |
+| `rejection_reason` | text, nullable | Set on rejection and suspension |
+| `submitted_at`, `reviewed_at` | timestamptz, nullable | |
+| `reviewed_by_user_id` | uuid, FK → users, nullable | |
+| `created_at`, `updated_at` | timestamptz | UTC |
+
+**restaurant_operating_hours**: `restaurant_id`, `day_of_week` (0 = Monday … 6 = Sunday), `is_closed`, `opens_at`, `closes_at` (time, nullable). Unique on `(restaurant_id, day_of_week)`. Replaced as a set of seven rows.
+
+**cuisines** and **restaurant_categories**: reference data. `id`, `name` (unique), `slug` (unique), `is_active`, timestamps.
+
+**restaurant_category_links** and **restaurant_cuisine_links**: many-to-many join tables linking restaurants to categories and cuisines.
+
+**restaurant_staff**: team membership.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `restaurant_id`, `user_id` | uuid, FK | Unique together |
+| `role` | varchar | CHECK: `manager` or `staff`. The owner is not a row here. |
+
+**audit_logs**: `id`, `actor_user_id` (FK → users, nullable), `action`, `entity_type`, `entity_id` (string, so it can hold any id), `details` (jsonb), `created_at`. Written in the same transaction as the change it records.
+
+Auth tables:
+
+**users**: one row per account.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | uuid, PK | |
+| `email` | varchar(320), unique | Stored lowercase |
+| `password_hash` | varchar(255) | Argon2id. Never returned by the API. |
+| `full_name` | varchar(120) | |
+| `phone` | varchar(20), nullable | |
+| `is_active` | boolean, default true | `false` = suspended |
+| `failed_login_attempts` | integer, default 0 | Reset on successful login |
+| `locked_until` | timestamptz, nullable | Set after 5 consecutive failures |
+| `last_login_at` | timestamptz, nullable | |
+| `created_at`, `updated_at` | timestamptz | UTC |
+
+**roles**: `id`, `name` (unique), `description`, `created_at`, `updated_at`.
+
+**permissions**: `id`, `code` (unique, e.g. `profile:read`), `description`.
+
+**role_permissions**: `role_id` → roles, `permission_id` → permissions. Composite primary key. Cascades on delete.
+
+**user_roles**: `user_id` → users, `role_id` → roles, `assigned_at`. Composite primary key. Cascades on delete.
+
+**refresh_tokens**: one row per issued refresh token.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | uuid, PK | |
+| `user_id` | uuid, FK → users, indexed | Cascades on delete |
+| `family_id` | uuid, indexed | Shared by all tokens rotated from one login |
+| `token_hash` | varchar(64), unique | SHA-256 of the token. The raw token is never stored. |
+| `user_agent` | varchar(255), nullable | |
+| `created_at`, `expires_at`, `revoked_at` | timestamptz | `revoked_at` set on rotation, logout, or reuse detection |
+
+### Seed data
+
+Permissions: `profile:read`, `profile:update`, `admin:users:manage`, `restaurant:create`, `restaurant:view`, `restaurant:manage`, `admin:restaurants:review`, `admin:catalog:manage`.
+
+Roles: `customer`, `restaurant_owner`, `restaurant_staff`, `delivery_partner`, `super_admin`. See [AUTHENTICATION.md](AUTHENTICATION.md) for grants.
+
+The seed is written as SQL inside the migration, so it does not depend on application code. If you add a permission code to `app/core/permissions.py`, add it in a new migration as well.
+
+## Conventions
+
+- **Primary keys**: UUID for all entities.
+- **Constraint names**: generated from the naming convention in `app/core/database.py`, so migrations are deterministic.
+- **Timestamps**: timezone-aware, stored in UTC. Use `app.shared.time.utc_now()`.
+- **Relationships**: loaded explicitly. Relationship defaults are `lazy="raise"` to prevent accidental N+1 queries.
+- **Money**: `NUMERIC(12, 2)` with an explicit currency column where needed (INR by default). Used from Phase 06.
+- **Soft deletion**: only where business rules require it.
+- **Order and payment amounts**: always recalculated by the backend. Frontend totals are never trusted.
+- **Order items**: store name, price, tax and variant snapshots at purchase time.
+
+## Planned entity groups
+
+From [masterprompt.md](masterprompt.md) §7. Each table is introduced in the phase that needs it, with its own migration.
+
+| Group | Tables | Phase |
+| --- | --- | --- |
+| Identity | ~~users, roles, permissions, user_roles, refresh_tokens~~, user_addresses | 02 done; addresses in 06 |
+| Restaurants | ~~restaurants, restaurant_staff, restaurant_operating_hours, restaurant_categories, cuisines, restaurant_cuisines~~ | 03 done |
+| Menus | food_categories, menu_items, menu_item_variants, menu_item_addons, menu_item_addon_groups, inventory | 04 |
+| Orders | carts, cart_items, orders, order_items, order_status_history | 06–07 |
+| Payments | payments, payment_webhook_events, refunds | 07 |
+| Delivery | delivery_partners, deliveries, delivery_status_history, delivery_locations | 09 |
+| Engagement | coupons, coupon_redemptions, favourites, reviews, notifications | 05–11 |
+| Administration | platform_settings, restaurant_commissions, audit_logs | 11 |
+
+## Common commands
+
+```bash
+alembic upgrade head                          # apply migrations
+alembic downgrade -1                          # roll back one revision
+alembic revision --autogenerate -m "message"  # generate from model changes
+alembic current                               # show applied revision
+```
