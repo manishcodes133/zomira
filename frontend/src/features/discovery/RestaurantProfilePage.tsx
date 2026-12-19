@@ -1,7 +1,10 @@
 import { isAxiosError } from 'axios'
-import { useParams } from 'react-router'
+import { useState } from 'react'
+import { useLocation, useNavigate, useParams } from 'react-router'
 import { FavouriteButton } from '@/features/discovery/components/FavouriteButton'
 import { FoodTypeMarker } from '@/features/discovery/components/FoodTypeMarker'
+import { AddToCartDialog } from '@/features/cart/components/AddToCartDialog'
+import { useCurrentUser } from '@/features/auth/useAuth'
 import { OpenBadge } from '@/features/discovery/components/RestaurantCard'
 import { RestaurantAvatar } from '@/features/discovery/components/RestaurantAvatar'
 import { PRICE_LABELS } from '@/features/discovery/filters'
@@ -55,6 +58,19 @@ function RestaurantContent({ restaurant }: { restaurant: RestaurantDetail }) {
   const address = [restaurant.address_line1, restaurant.address_line2, restaurant.city, restaurant.state, restaurant.postal_code]
     .filter(Boolean)
     .join(', ')
+  const navigate = useNavigate()
+  const location = useLocation()
+  const { data: user } = useCurrentUser()
+  const [dish, setDish] = useState<MenuItem | null>(null)
+
+  // Visitors are sent to sign in and return here. Signed-in customers get the options dialog.
+  const onAdd = (item: MenuItem) => {
+    if (!user) {
+      navigate('/login', { state: { from: location.pathname + location.search } })
+      return
+    }
+    setDish(item)
+  }
 
   return (
     <article className="mx-auto flex max-w-5xl flex-col gap-10 px-4 py-10 sm:px-6">
@@ -107,7 +123,7 @@ function RestaurantContent({ restaurant }: { restaurant: RestaurantDetail }) {
               {category.items.length === 0 && <p className="text-sm text-muted">No dishes in this category yet.</p>}
               <ul className="divide-y divide-secondary/10 rounded-card border border-secondary/10 bg-surface">
                 {category.items.map((item) => (
-                  <DishRow key={item.id} item={item} />
+                  <DishRow key={item.id} item={item} onAdd={() => onAdd(item)} />
                 ))}
               </ul>
             </section>
@@ -134,6 +150,8 @@ function RestaurantContent({ restaurant }: { restaurant: RestaurantDetail }) {
           </section>
         </aside>
       </div>
+
+      <AddToCartDialog dish={dish} restaurantName={restaurant.name} onClose={() => setDish(null)} />
     </article>
   )
 }
@@ -147,7 +165,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   )
 }
 
-function DishRow({ item }: { item: MenuItem }) {
+function DishRow({ item, onAdd }: { item: MenuItem; onAdd: () => void }) {
   const soldOut = !item.orderable
   return (
     <li className="flex gap-4 p-4">
@@ -179,8 +197,21 @@ function DishRow({ item }: { item: MenuItem }) {
         ))}
       </div>
       <div className="flex shrink-0 flex-col items-end gap-2">
-        <span className="font-semibold">{formatRupees(item.base_price)}</span>
+        <span className="font-semibold">
+          {item.variants.length > 0 ? 'from ' : ''}
+          {formatRupees(item.base_price)}
+        </span>
         {item.image_url && <img src={item.image_url} alt="" loading="lazy" className="size-20 rounded-lg object-cover" />}
+        {!soldOut && (
+          <button
+            type="button"
+            onClick={onAdd}
+            aria-label={`Add ${item.name} to cart`}
+            className="rounded-lg border border-primary px-3.5 py-1.5 text-sm font-semibold text-primary-dark hover:bg-primary/5"
+          >
+            Add
+          </button>
+        )}
       </div>
     </li>
   )

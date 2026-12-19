@@ -8,6 +8,9 @@ from app.core.database import Base
 
 # Import every model module here so autogenerate can see all tables.
 from app.modules.admin import models as _admin_models  # noqa: F401
+from app.modules.addresses import models as _address_models  # noqa: F401
+from app.modules.cart import models as _cart_models  # noqa: F401
+from app.modules.coupons import models as _coupon_models  # noqa: F401
 from app.modules.auth import models as _auth_models  # noqa: F401
 from app.modules.catalog import models as _catalog_models  # noqa: F401
 from app.modules.favourites import models as _favourite_models  # noqa: F401

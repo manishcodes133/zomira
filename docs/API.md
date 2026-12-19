@@ -72,6 +72,14 @@ Unexpected failures return `500` with code `internal_error` and a generic messag
 | 413 | `image_too_large` | Image upload is over 5 MB |
 | 422 | `unsupported_image` | Upload is not a JPEG, PNG or WebP (checked from the file contents, not the header) |
 | 503 | `service_unavailable` | Image storage failed. The provider error is logged, not returned. |
+| 409 | `address_limit_reached` | A customer already has 10 saved addresses |
+| 409 | `cart_restaurant_conflict` | The cart holds dishes from another restaurant. `details.current_restaurant` names it. |
+| 409 | `item_unavailable` | The dish is switched off or sold out |
+| 409 | `cart_empty` | Checkout needs at least one dish in the cart |
+| 422 | `invalid_options` | Size or add-on choice does not match the dish's current rules |
+| 422 | `quantity_limit` | More than 20 of one dish in one line |
+| 422 | `cart_full` | More than 30 different lines in the cart |
+| 422 | `coupon_invalid` | The coupon cannot be used. `details.reason` says why. |
 
 ## Health
 
@@ -458,6 +466,174 @@ Saving a restaurant needs a signed-in customer (`profile:read`). Anonymous calle
 - `DELETE /api/favourites/{restaurant_id}`: remove a saved restaurant. `204`. Removing one that is not saved is also `204`.
 
 A restaurant that is suspended later disappears from the favourites list. It is not deleted, so it reappears if it is reactivated.
+
+## Addresses
+
+Delivery addresses belong to one customer. Every lookup is scoped to the signed-in customer, so another customer's address returns `404`. Reads need `profile:read`. Writes need `profile:update` and the CSRF header.
+
+### Address object
+
+```json
+{
+  "id": "uuid",
+  "label": "Home",
+  "recipient_name": "Asha Rao",
+  "phone": "9876543210",
+  "line1": "12 MG Road",
+  "line2": null,
+  "landmark": "Opposite the post office",
+  "city": "Mumbai",
+  "state": "Maharashtra",
+  "postal_code": "400001",
+  "is_default": true
+}
+```
+
+Rules:
+
+- Up to 10 addresses per customer (`409` `address_limit_reached`).
+- The first address is the default automatically. At most one address is the default; setting another one moves the flag.
+- `postal_code` is exactly six digits. `phone` is 10 to 15 digits, with an optional leading `+`.
+- `recipient_name`, `phone`, `line1`, `city`, `state` and `postal_code` can be changed but never cleared (`422`).
+- No delivery-area check yet. Addresses are saved as entered (see [PRD.md](PRD.md) limits).
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET | `/api/addresses` | All addresses, default first. Not paginated (at most 10). |
+| POST | `/api/addresses` | Create. `201`. |
+| PATCH | `/api/addresses/{id}` | Partial update. `"is_default": true` makes it the default. |
+| DELETE | `/api/addresses/{id}` | `204`. Deleting the default leaves the customer without one. |
+
+## Cart
+
+The cart belongs to the signed-in customer and holds dishes from **one restaurant**. Reads and writes need `profile:read`. Writes need the CSRF header.
+
+Prices are never stored in the cart. Every response recalculates each line from the live menu, so a price change shows up immediately.
+
+### Cart object
+
+`GET /api/cart` returns:
+
+```json
+{
+  "restaurant": { "id": "uuid", "slug": "spice-route-1a2b3c", "name": "Spice Route",
+                  "is_accepting_orders": true, "is_open_now": true, "min_order_amount": "150.00" },
+  "lines": [
+    {
+      "id": "uuid",
+      "menu_item_id": "uuid",
+      "name": "Butter Chicken",
+      "food_type": "non_veg",
+      "variant": { "id": "uuid", "name": "Full", "price_delta": "80.00" },
+      "addons": [{ "id": "uuid", "name": "Naan", "price": "30.00" }],
+      "quantity": 2,
+      "unit_price": "430.00",
+      "line_total": "860.00",
+      "issues": []
+    }
+  ],
+  "item_count": 2,
+  "subtotal": "860.00",
+  "issues": [],
+  "can_checkout": true
+}
+```
+
+- `unit_price` is the dish price plus the chosen size and add-ons.
+- `issues` on a line describe that line. `issues` at the top level describe the restaurant. Each issue has `code` and `message`.
+- `can_checkout` is `true` only when the cart has lines and no issue blocks an order. Checkout re-checks everything.
+
+Issue codes:
+
+| Code | Level | Meaning |
+| --- | --- | --- |
+| `item_unavailable` | line | The restaurant switched the dish off |
+| `sold_out` | line | Tracked stock is zero |
+| `variant_unavailable` | line | The chosen size is switched off |
+| `addon_unavailable` | line | A chosen add-on is switched off |
+| `options_changed` | line | The menu changed: a size is now required, or an add-on group rule no longer holds. Remove and add the dish again. |
+| `restaurant_unavailable` | restaurant | The restaurant is suspended or not approved |
+| `restaurant_closed` | restaurant | Not accepting orders, or outside opening hours (Asia/Kolkata) |
+| `below_minimum` | restaurant | Food subtotal is below the restaurant's minimum order |
+
+### Endpoints
+
+- `GET /api/cart`: the cart, validated against the live menu.
+- `POST /api/cart/items`: `{ "menu_item_id", "variant_id"?, "addon_ids"?, "quantity"? }`. `201` with the cart.
+- `PATCH /api/cart/items/{line_id}`: `{ "quantity": 1..20 }`. Returns the cart.
+- `DELETE /api/cart/items/{line_id}`: remove a line. Returns the cart.
+- `DELETE /api/cart`: empty the cart. `204`.
+
+Rules for adding a dish:
+
+- The dish must belong to a publicly visible restaurant. Otherwise `404`.
+- A switched-off or sold-out dish returns `409` `item_unavailable`.
+- If the dish has sizes, `variant_id` is required. `addon_ids` must satisfy each group's minimum and maximum. Errors return `422` `invalid_options` with a message that names the problem.
+- Adding the same dish with the same size and add-ons increases the existing line's quantity.
+- Quantity is 1 to 20 per line (`422` `quantity_limit`). A cart holds up to 30 lines (`422` `cart_full`).
+- Adding a dish from a different restaurant while the cart has lines returns `409` `cart_restaurant_conflict`. `details.current_restaurant` names the restaurant. Clear the cart first. An empty cart can switch restaurants.
+- Adding a dish from a restaurant that is closed or below its minimum is allowed. The cart then shows the issue.
+
+Deleting a dish, a size or an add-on from the menu also changes the cart. Deleting a dish or size removes its lines. Deleting an add-on removes it from the line, which then usually shows `options_changed`.
+
+## Checkout
+
+`POST /api/checkout/quote` prices the cart for one delivery address. It saves nothing. Order creation and payment are Phase 07.
+
+Request:
+
+```json
+{ "address_id": "uuid", "coupon_code": "SAVE50" }
+```
+
+`coupon_code` is optional and case-insensitive.
+
+Response (`200`): the restaurant, lines (same shape as the cart), the address, the applied coupon, `totals`, `issues`, and `can_place_order`.
+
+```json
+{
+  "totals": {
+    "subtotal": "320.00",
+    "discount": "50.00",
+    "taxable_amount": "270.00",
+    "tax_percent": "5.00",
+    "tax": "13.50",
+    "delivery_fee": "40.00",
+    "total": "323.50",
+    "currency": "INR"
+  },
+  "can_place_order": true,
+  "issues": []
+}
+```
+
+Pricing rules (`app/modules/pricing/engine.py`, unit-tested):
+
+1. Each line's `unit_price` is the dish price plus the size and add-ons. Line totals are `unit_price × quantity`.
+2. The subtotal is the sum of line totals.
+3. A coupon reduces the subtotal. A percentage coupon can have a cap (`max_discount`). The discount never exceeds the subtotal.
+4. GST is charged on the subtotal after discount, at `FOOD_GST_PERCENT`.
+5. The delivery fee is `DELIVERY_FEE`, waived when the subtotal before discount reaches `FREE_DELIVERY_THRESHOLD`.
+6. `total = taxable_amount + tax + delivery_fee`.
+7. Every amount is rounded to paise, half up.
+
+The default rates (GST 5%, fee ₹40, free above ₹500) are placeholders set in settings. They are not confirmed tax or commercial terms. Change them through the environment variables above before launch.
+
+Coupon errors return `422` `coupon_invalid` with `details.reason`:
+
+| `reason` | When |
+| --- | --- |
+| `not_found` | Unknown or inactive code |
+| `not_started` | Before `starts_at` |
+| `expired` | At or after `ends_at` |
+| `wrong_restaurant` | The coupon is tied to another restaurant |
+| `below_minimum` | Subtotal is below the coupon's minimum order |
+
+Other errors: `404` if the address is not yours, `409` `cart_empty` if there is nothing to price.
+
+`issues` lists everything blocking an order. `can_place_order` is `false` while any issue remains. The quote still returns `200` so the page can show the totals and the reasons together.
+
+Coupons have no API yet. They are created in the database (the admin screens arrive in Phase 11). Their usage limits are enforced when orders are placed in Phase 07.
 
 ## Platform review
 

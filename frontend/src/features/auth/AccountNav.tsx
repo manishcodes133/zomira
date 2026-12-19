@@ -1,11 +1,13 @@
 import { Link, useNavigate } from 'react-router'
 import { useCurrentUser, useLogout } from '@/features/auth/useAuth'
+import { useCart } from '@/features/cart/useCart'
 
 /** Header actions: sign-in links for visitors, account link and sign-out for signed-in users. */
 export function AccountNav() {
   const navigate = useNavigate()
   const { data: user, isPending } = useCurrentUser()
   const logout = useLogout()
+  const cart = useCart(Boolean(user))
 
   if (isPending) return <div className="h-9 w-40 animate-pulse rounded-lg bg-secondary/5" aria-hidden="true" />
 
@@ -27,8 +29,18 @@ export function AccountNav() {
     navigate('/', { replace: true })
   }
 
+  const itemCount = cart.data?.item_count ?? 0
+
   return (
     <div className="flex items-center gap-2 text-sm font-semibold">
+      <Link to="/cart" className="flex items-center gap-1.5 rounded-lg px-3 py-2 hover:bg-background">
+        Cart
+        {itemCount > 0 && (
+          <span aria-label={`${itemCount} items in cart`} className="rounded-full bg-primary px-2 py-0.5 text-xs text-white">
+            {itemCount}
+          </span>
+        )}
+      </Link>
       <Link to="/account" className="rounded-lg px-3 py-2 hover:bg-background">
         Account
       </Link>

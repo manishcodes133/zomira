@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.integrations.storage.base import ObjectStorage
 from app.modules.inventory.models import InventoryLevel
+from app.modules.inventory.rules import is_in_stock
 from app.modules.menus.models import FoodCategory, MenuItem, MenuItemAddonGroup, MenuItemVariant
 
 FoodType = Literal["veg", "non_veg", "egg"]
@@ -247,7 +248,7 @@ def addon_group_out(group: MenuItemAddonGroup) -> AddonGroupOut:
 
 
 def item_out(item: MenuItem, inventory: InventoryLevel | None, storage: ObjectStorage) -> ItemOut:
-    in_stock = inventory is None or inventory.quantity is None or inventory.quantity > 0
+    in_stock = is_in_stock(inventory.quantity if inventory else None)
     return ItemOut(
         id=item.id,
         food_category_id=item.food_category_id,

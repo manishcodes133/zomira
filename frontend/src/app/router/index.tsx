@@ -16,6 +16,9 @@ const MenuPage = lazy(() => import('@/features/menu/MenuPage'))
 const RestaurantsPage = lazy(() => import('@/features/discovery/RestaurantsPage'))
 const RestaurantProfilePage = lazy(() => import('@/features/discovery/RestaurantProfilePage'))
 const FavouritesPage = lazy(() => import('@/features/discovery/FavouritesPage'))
+const CartPage = lazy(() => import('@/features/cart/CartPage'))
+const CheckoutPage = lazy(() => import('@/features/checkout/CheckoutPage'))
+const AddressesPage = lazy(() => import('@/features/addresses/AddressesPage'))
 
 function PageFallback() {
   return <div className="p-10 text-center text-muted">Loading…</div>
@@ -51,6 +54,9 @@ const router = createBrowserRouter([
         children: [
           { path: 'account', element: withSuspense(<AccountPage />) },
           { path: 'account/favourites', element: withSuspense(<FavouritesPage />) },
+          { path: 'account/addresses', element: withSuspense(<AddressesPage />) },
+          { path: 'cart', element: withSuspense(<CartPage />) },
+          { path: 'checkout', element: withSuspense(<CheckoutPage />) },
         ],
       },
       {

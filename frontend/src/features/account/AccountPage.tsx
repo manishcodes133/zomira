@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { TextField } from '@/components/forms/TextField'
 import { useCurrentUser, useLogout } from '@/features/auth/useAuth'
 import { profileSchema, type ProfileFormValues } from '@/features/auth/schemas'
@@ -121,6 +121,14 @@ function AccountContent({ user }: { user: UserProfile }) {
 
         <aside className="flex flex-col gap-3 rounded-card bg-surface p-6 shadow-sm" aria-label="Account summary">
           <h2 className="text-lg font-bold">Account</h2>
+          <nav aria-label="Account sections" className="flex flex-col gap-1 text-sm font-semibold">
+            <Link to="/account/addresses" className="rounded-lg px-3 py-2 hover:bg-background">
+              Delivery addresses
+            </Link>
+            <Link to="/account/favourites" className="rounded-lg px-3 py-2 hover:bg-background">
+              Saved restaurants
+            </Link>
+          </nav>
           <dl className="space-y-3 text-sm">
             <div>
               <dt className="text-muted">Role</dt>

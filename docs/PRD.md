@@ -24,13 +24,25 @@ The complete functional specification is [masterprompt.md](masterprompt.md) (sec
 | 03 | Restaurant management: registration as draft, submission and admin approval, profiles, operating hours, categories and cuisines, staff invitations, audit log | **Complete** (see limitations below) |
 | 04 | Menu management: categories, dishes, variants, add-ons, images in S3-compatible storage, availability, stock | **Complete** (see limitations below) |
 | 05 | Customer experience: homepage, search and filters, restaurant page with menu, favourites | **Complete** (see limitations below) |
-| 06 | Cart and checkout | Not started |
+| 06 | Cart and checkout: cart, cart validation, address management, coupons, pricing engine, taxes, delivery fees, checkout summary | **Complete** (see limitations below) |
 | 07 | Orders and payments | Not started |
 | 08 | Restaurant dashboard | Not started |
 | 09 | Delivery management | Not started |
 | 10 | Real-time and notifications | Not started |
 | 11 | Super admin | Not started |
 | 12 | Production readiness | Not started |
+
+## Known limits after Phase 06
+
+- Checkout prices the order and stops there. Nothing is placed, paid or saved. Order creation and payment arrive in Phase 07.
+- The tax rate (GST 5% on food), delivery fee (₹40) and free-delivery threshold (₹500) are placeholders in settings. They are not confirmed tax or commercial terms.
+- Delivery fees are flat. There is no distance or map calculation.
+- Addresses are saved as typed. There is no delivery-area check, no geocoding and no map pin.
+- Coupons have no admin screens or API until Phase 11. Test and seed coupons are created directly in the database. Their usage limits are enforced when orders are placed (Phase 07).
+- A customer has one cart, and it holds dishes from one restaurant. Multi-restaurant carts are not supported.
+- Cart prices are recalculated on every read. The customer sees a changed price, but nothing warns them before checkout that it changed.
+- Deleting a dish, size or add-on from the menu changes existing carts without notice. Lines for deleted dishes or sizes disappear. Lines that lost an add-on are flagged as needing review.
+- Customers cannot yet reorder a previous purchase.
 
 ## Known limits after Phase 05
 

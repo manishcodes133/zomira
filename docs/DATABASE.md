@@ -11,6 +11,21 @@ PostgreSQL 17, accessed through SQLAlchemy 2.0 (async) with the psycopg 3 driver
 | `8ed5b6fca4ed` | Restaurants, operating hours, categories, cuisines, team members, audit log. Seeds the `restaurant_staff` role and restaurant permissions. |
 | `3f3b13d27540` | Menu management: food categories, dishes, variants, add-on groups and add-ons, stock levels. |
 | `ec807d9afc7b` | Favourites: customers' saved restaurants. |
+| `80769302e722` | Cart and checkout: delivery addresses, carts and cart lines, coupons. |
+
+### Cart, address and coupon tables (revision `80769302e722`)
+
+**user_addresses**: a customer's delivery addresses. At most one row per customer has `is_default` set, enforced by the partial unique index `ix_user_addresses_one_default`. The API limits each customer to 10 rows.
+
+**carts**: one row per customer (unique on `user_id`). `restaurant_id` is the restaurant every line comes from. The row stays when its lines are removed, so an empty cart still has a restaurant until it is cleared or a dish from another restaurant is added.
+
+**cart_items**: one row per line. `quantity` is checked to 1 to 20. `variant_id` is nullable. Deleting the dish or size from the menu removes the line.
+
+**cart_item_addons**: the add-ons chosen for a line. The primary key is `(cart_item_id, addon_id)`. Deleting an add-on from the menu removes it from the line.
+
+**coupons**: discount codes. `code` is unique and stored in upper case (checked by a constraint). `discount_type` is `percent` or `flat`. Percentages are at most 100. `restaurant_id` NULL means the coupon works everywhere. Usage counts are not stored yet. They arrive with `coupon_redemptions` in Phase 07.
+
+Prices are not stored in the cart. Money is `NUMERIC(10, 2)`, and every amount is recalculated from the menu on each request.
 
 ### Favourites table (revision `ec807d9afc7b`)
 
@@ -147,13 +162,13 @@ From [masterprompt.md](masterprompt.md) §7. Each table is introduced in the pha
 
 | Group | Tables | Phase |
 | --- | --- | --- |
-| Identity | ~~users, roles, permissions, user_roles, refresh_tokens~~, user_addresses | 02 done; addresses in 06 |
+| Identity | ~~users, roles, permissions, user_roles, refresh_tokens, user_addresses~~ | 02 done; addresses 06 done |
 | Restaurants | ~~restaurants, restaurant_staff, restaurant_operating_hours, restaurant_categories, cuisines, restaurant_cuisines~~ | 03 done |
 | Menus | ~~food_categories, menu_items, menu_item_variants, menu_item_addons, menu_item_addon_groups, inventory~~ | 04 done |
-| Orders | carts, cart_items, orders, order_items, order_status_history | 06–07 |
+| Orders | ~~carts, cart_items~~, orders, order_items, order_status_history | carts 06 done; orders 07 |
 | Payments | payments, payment_webhook_events, refunds | 07 |
 | Delivery | delivery_partners, deliveries, delivery_status_history, delivery_locations | 09 |
-| Engagement | coupons, coupon_redemptions, ~~favourites~~, reviews, notifications | 05 (favourites done), 11 |
+| Engagement | ~~coupons~~, coupon_redemptions, ~~favourites~~, reviews, notifications | coupons and favourites 06 done; redemptions 07, reviews and notifications 11 |
 | Administration | platform_settings, restaurant_commissions, audit_logs | 11 |
 
 ## Common commands

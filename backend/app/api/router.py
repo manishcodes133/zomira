@@ -2,6 +2,9 @@ from fastapi import APIRouter, Depends
 
 from app.api.deps import verify_csrf
 from app.api.health import router as health_router
+from app.modules.addresses.router import router as addresses_router
+from app.modules.cart.router import router as cart_router
+from app.modules.checkout.router import router as checkout_router
 from app.modules.auth.router import router as auth_router
 from app.modules.catalog.router import admin_router as catalog_admin_router
 from app.integrations.storage.router import router as media_router
@@ -33,3 +36,6 @@ api_router.include_router(inventory_router)
 api_router.include_router(media_router)
 api_router.include_router(discovery_router)
 api_router.include_router(favourites_router)
+api_router.include_router(addresses_router)
+api_router.include_router(cart_router)
+api_router.include_router(checkout_router)

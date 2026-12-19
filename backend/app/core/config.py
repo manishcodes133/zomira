@@ -1,3 +1,4 @@
+from decimal import Decimal
 from functools import lru_cache
 from typing import Literal
 
@@ -47,6 +48,13 @@ class Settings(BaseSettings):
     media_public_base_url: str = "/api/media"
 
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+
+    # Checkout pricing. These are placeholders until finance confirms the rates (see docs/PRD.md).
+    # The delivery fee is flat and waived when the food subtotal (before discount) reaches the threshold.
+    delivery_fee: Decimal = Field(default=Decimal("40.00"), ge=0, le=500)
+    free_delivery_threshold: Decimal = Field(default=Decimal("500.00"), ge=0)
+    # GST charged on the food value after discount.
+    food_gst_percent: Decimal = Field(default=Decimal("5.00"), ge=0, le=28)
 
     @model_validator(mode="after")
     def _check_s3(self) -> "Settings":

@@ -2,7 +2,7 @@
 
 **Cravings Deserve Better.** A multi-restaurant food ordering and delivery platform for India.
 
-Status: **Phase 05 (Customer experience) complete.** Sign-up, sign-in, sessions with rotating refresh tokens, and roles work. Restaurants can register, submit for review, and be approved by an admin. Owners manage hours, categories, cuisines, staff, and the full menu with photos, variants, add-ons and stock. Customers can browse the homepage, search and filter approved restaurants, open a restaurant's menu, and save favourites. Ordering, payments and delivery are not implemented yet. See [docs/PRD.md](docs/PRD.md) for the roadmap.
+Status: **Phase 06 (Cart and checkout) complete.** Sign-up, sign-in, sessions with rotating refresh tokens, and roles work. Restaurants can register, submit for review, and be approved by an admin. Owners manage hours, categories, cuisines, staff, and the full menu with photos, variants, add-ons and stock. Customers can browse the homepage, search and filter approved restaurants, open a restaurant's menu, save favourites, keep a cart from one restaurant, manage delivery addresses, and see a priced checkout summary with coupons. Placing orders, payments and delivery are not implemented yet. See [docs/PRD.md](docs/PRD.md) for the roadmap.
 
 ## Stack
 

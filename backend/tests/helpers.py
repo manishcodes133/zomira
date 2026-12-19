@@ -30,3 +30,38 @@ def create_super_admin(email: str, password: str = TEST_PASSWORD) -> None:
 def set_user_active(email: str, active: bool) -> None:
     with psycopg.connect(sync_database_url(), autocommit=True) as conn:
         conn.execute("UPDATE users SET is_active = %s WHERE email = %s", (active, email))
+
+
+def insert_coupon(
+    code: str,
+    *,
+    discount_type: str = "flat",
+    value: str = "50",
+    min_order_amount: str = "0",
+    max_discount: str | None = None,
+    restaurant_id: str | None = None,
+    starts_at: str | None = None,
+    ends_at: str | None = None,
+    is_active: bool = True,
+) -> None:
+    """Coupons have no API until Phase 11, so tests create them directly in the test database."""
+    with psycopg.connect(sync_database_url(), autocommit=True) as conn:
+        conn.execute(
+            """
+            INSERT INTO coupons (id, code, description, discount_type, value, max_discount, min_order_amount,
+                                 restaurant_id, starts_at, ends_at, is_active, created_at, updated_at)
+            VALUES (gen_random_uuid(), %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, now(), now())
+            """,
+            (
+                code,
+                f"Test coupon {code}",
+                discount_type,
+                value,
+                max_discount,
+                min_order_amount,
+                restaurant_id,
+                starts_at,
+                ends_at,
+                is_active,
+            ),
+        )
