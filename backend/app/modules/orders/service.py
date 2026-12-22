@@ -15,6 +15,7 @@ from app.modules.cart.repository import CartRepository
 from app.modules.checkout.pricing import PricedCheckout, price_checkout
 from app.modules.cart.schemas import issue_out
 from app.modules.coupons.models import Coupon
+from app.modules.delivery.dispatch import open_for_order
 from app.modules.orders.constants import (
     Actor,
     OrderStatus,
@@ -215,6 +216,9 @@ class OrderService:
                 actor_user_id=user.id,
                 note=body.reason,
             )
+            if body.to_status == "ready_for_pickup":
+                # The order is now waiting for a rider. Dispatch offers it, in the same transaction.
+                await open_for_order(self._session, order, now)
         await self._session.commit()
         saved = await self._orders.get_for_restaurant(restaurant_id, order.id)
         assert saved is not None

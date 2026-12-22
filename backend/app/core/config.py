@@ -68,6 +68,17 @@ class Settings(BaseSettings):
     # An order that is still awaiting online payment after this many minutes is closed and its stock released.
     payment_timeout_minutes: int = Field(default=15, ge=5, le=120)
 
+    # Delivery assignment. An offer that the partner does not answer within the timeout moves to the next partner.
+    delivery_offer_timeout_seconds: int = Field(default=120, ge=30, le=900)
+    # After this many offers a delivery is marked assignment_failed and stops being offered.
+    delivery_max_offers: int = Field(default=5, ge=1, le=20)
+    # A partner holds at most this many open deliveries (accepted, picked up or on the way) plus pending offers.
+    delivery_max_active_per_partner: int = Field(default=2, ge=1, le=5)
+    # Partners whose last known location is further than this from the restaurant are not offered the order.
+    delivery_search_radius_km: float = Field(default=10.0, gt=0, le=50)
+    # "haversine" is the development fallback: straight-line distance, not road distance. See app/integrations/maps.
+    distance_provider: Literal["haversine"] = "haversine"
+
     @model_validator(mode="after")
     def _check_s3(self) -> "Settings":
         if self.storage_backend == "s3" and not self.s3_bucket:

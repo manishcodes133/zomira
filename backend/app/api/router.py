@@ -8,6 +8,8 @@ from app.modules.checkout.router import router as checkout_router
 from app.modules.auth.router import router as auth_router
 from app.modules.catalog.router import admin_router as catalog_admin_router
 from app.integrations.storage.router import router as media_router
+from app.modules.delivery.admin_router import router as delivery_admin_router
+from app.modules.delivery.router import router as delivery_router
 from app.modules.discovery.router import router as discovery_router
 from app.modules.favourites.router import router as favourites_router
 from app.modules.catalog.router import public_router as catalog_router
@@ -45,3 +47,5 @@ api_router.include_router(checkout_router)
 api_router.include_router(orders_router)
 api_router.include_router(restaurant_orders_router)
 api_router.include_router(payments_webhook_router)
+api_router.include_router(delivery_router)
+api_router.include_router(delivery_admin_router)

@@ -25,7 +25,8 @@ def db_reset() -> None:
         conn.execute(
             "TRUNCATE users, refresh_tokens, user_roles, restaurants, restaurant_staff, "
             "restaurant_categories, cuisines, audit_logs, food_categories, menu_items, inventory, favourites, user_addresses, carts, coupons, "
-            "orders, order_items, order_status_history, payments, payment_webhook_events, refunds CASCADE"
+            "orders, order_items, order_status_history, payments, payment_webhook_events, refunds, "
+            "delivery_partners, deliveries, delivery_offers, delivery_status_history, delivery_locations CASCADE"
         )
 
 

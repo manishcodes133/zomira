@@ -25,3 +25,6 @@ class PermissionCode(StrEnum):
     RESTAURANT_MANAGE = "restaurant:manage"
     ADMIN_RESTAURANTS_REVIEW = "admin:restaurants:review"
     ADMIN_CATALOG_MANAGE = "admin:catalog:manage"
+    # Delivery partners. Approval state (pending, approved, suspended) is checked by the delivery service too.
+    DELIVERY_WORK = "delivery:work"
+    ADMIN_DELIVERY_PARTNERS_REVIEW = "admin:delivery_partners:review"

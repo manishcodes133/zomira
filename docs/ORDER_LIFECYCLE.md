@@ -1,6 +1,6 @@
 # Order Lifecycle
 
-**Status: implemented through Phase 08** for placement, payment, cancellation, restaurant acceptance and refunds. Delivery steps (`picked_up`, `out_for_delivery`, `delivered`) are defined in the state machine but have no endpoints until Phase 09.
+**Status: implemented through Phase 09.** Placement, payment, cancellation, restaurant acceptance and preparation, refunds, and the delivery steps. Marking an order `ready_for_pickup` creates its delivery and offers it to a partner (see [API.md](API.md#delivery)).
 
 The rules live in `app/modules/orders/state_machine.py` as a table. Each allowed move names the actors that may request it. Anything not in the table is refused with `409 invalid_transition`. The table is unit-tested in `tests/test_order_state_machine.py`.
 
@@ -13,9 +13,9 @@ The rules live in `app/modules/orders/state_machine.py` as a table. Each allowed
 | `confirmed` | The restaurant accepted the order. |
 | `preparing` | Being cooked. |
 | `ready_for_pickup` | Ready for a delivery partner. |
-| `picked_up` | A delivery partner has the order (Phase 09). |
-| `out_for_delivery` | On the way (Phase 09). |
-| `delivered` | Handed to the customer (Phase 09). Final. |
+| `picked_up` | A delivery partner has collected the order from the restaurant. |
+| `out_for_delivery` | On the way to the customer. |
+| `delivered` | Handed to the customer. Final. For cash orders, the partner confirms the cash was collected. |
 | `payment_failed` | Not paid before the payment window closed. Final. |
 | `cancelled` | Cancelled by the customer before the restaurant accepted. |
 | `rejected` | Declined by the restaurant. |
@@ -37,9 +37,9 @@ The rules live in `app/modules/orders/state_machine.py` as a table. Each allowed
 | `placed` | `refund_pending` | Restaurant reject or customer cancel, for paid online orders |
 | `confirmed` | `preparing` | Restaurant |
 | `preparing` | `ready_for_pickup` | Restaurant |
-| `ready_for_pickup` | `picked_up` | Delivery (Phase 09) |
-| `picked_up` | `out_for_delivery` | Delivery (Phase 09) |
-| `out_for_delivery` | `delivered` | Delivery (Phase 09) |
+| `ready_for_pickup` | `picked_up` | Delivery partner (pickup) |
+| `picked_up` | `out_for_delivery` | Delivery partner (start) |
+| `out_for_delivery` | `delivered` | Delivery partner (complete) |
 | `payment_failed`, `cancelled`, `rejected` | `refund_pending` | Payment. A payment that arrives after the order closed is refunded. |
 | `refund_pending` | `refunded` | Payment. The gateway confirms the refund. |
 

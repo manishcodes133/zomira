@@ -1,6 +1,6 @@
 # Payment Flow
 
-**Status: implemented through Phase 07**, in Razorpay test mode first. Payments sit behind a provider abstraction (`app/integrations/payments/`). Only Razorpay is implemented.
+**Status: implemented through Phase 09**, in Razorpay test mode first. Payments sit behind a provider abstraction (`app/integrations/payments/`). Only Razorpay is implemented.
 
 ## Principle
 
@@ -48,7 +48,7 @@ If the refund is confirmed synchronously, the order is refunded in the same requ
 
 - Offered only when `COD_ENABLED=true` and the order total is at most `COD_MAX_AMOUNT` (default ₹2,000). Otherwise placement returns `422 cod_unavailable`.
 - The order is `placed` at once with `payment_status = cod_due`. Nothing is taken online.
-- Collecting the cash and marking the order paid on delivery arrives with delivery management (Phase 09).
+- When the partner marks the delivery complete, they must confirm the cash was collected (`cash_collected: true`). Otherwise the request is refused with `422 cash_not_collected`. A confirmed delivery records `cod_collected_at`, sets the order's `payment_status` to `paid` and the attempt to `paid`. Nothing is refunded or reconciled by this step.
 
 ## Webhook setup
 

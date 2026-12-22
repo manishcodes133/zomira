@@ -27,10 +27,20 @@ The complete functional specification is [masterprompt.md](masterprompt.md) (sec
 | 06 | Cart and checkout: cart, cart validation, address management, coupons, pricing engine, taxes, delivery fees, checkout summary | **Complete** (see limitations below) |
 | 07 | Orders and payments: order creation from the cart, order state machine and history, Razorpay (orders, verification, webhooks, refunds), cash on delivery, restaurant accept and reject | **Complete** (see limitations below) |
 | 08 | Restaurant dashboard: live order queue with accept, reject, preparation steps and delay notes; menu administration (Phase 04); analytics summary | **Complete** (see limitations below) |
-| 09 | Delivery management | Not started |
+| 09 | Delivery management: partner applications and admin approval, online/offline availability, location sharing, rule-based offers with timeouts and declines, pickup, delivery, cash on delivery collection, delivery history | **Complete** (see limitations below) |
 | 10 | Real-time and notifications | Not started |
 | 11 | Super admin | Not started |
 | 12 | Production readiness | Not started |
+
+## Known limits after Phase 09
+
+- Offers expire and move on when a partner calls the API. Nothing runs in the background yet, so an offer nobody touches stays open past its deadline until someone calls. A background job arrives in Phase 10.
+- Distances use the straight-line (haversine) fallback, not road distance. It is configured by `DISTANCE_PROVIDER`. Only `haversine` is implemented. A road-distance provider (for example Google Maps) can be added behind the same interface.
+- Earnings are not calculated. There is no payout model, commission or settlement. The stats show deliveries and cash collected.
+- Location is stored as sent. Each share is a row in `delivery_locations`, with no thinning or retention rule yet. The partner page shares location only when the partner presses the button.
+- There is no admin screen for partner applications. Approval, rejection and suspension are API-only (`/api/admin/delivery-partners`) until Phase 11.
+- Customers do not see live tracking. The order shows its status, and the delivery detail is visible only to the partner.
+- Cash on delivery is trusted: the partner confirms the cash was collected. There is no reconciliation against what the restaurant or the company receives.
 
 ## Known limits after Phase 08
 

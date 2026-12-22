@@ -45,6 +45,16 @@ Prices are not stored in the cart. Money is `NUMERIC(10, 2)`, and every amount i
 
 ### Favourites table (revision `ec807d9afc7b`)
 
+**delivery_partners**: one profile per user (`user_id` unique). `status` is `pending_review`, `approved`, `rejected` or `suspended`. `availability` is `offline` or `online`. The last known location (`last_latitude`, `last_longitude`, `last_location_at`) is what assignment uses. `review_note` holds the rejection or suspension reason. Checks cover every enum and the coordinate range.
+
+**deliveries**: one row per ready order (`order_id` unique). `status` is `searching`, `offered`, `assigned`, `picked_up`, `out_for_delivery`, `delivered` or `assignment_failed`. `partner_id` is set when a partner accepts and cleared if the partner gives the delivery back. `offer_count` is capped at 20 by a check and at `DELIVERY_MAX_OFFERS` by the service. `cod_amount` is set only for cash orders, and `cod_collected_at` when the partner confirms the cash.
+
+**delivery_offers**: one row per partner offered a delivery. Each partner appears at most once per delivery (`one_offer_per_partner`), so a declined offer is never repeated to the same partner. A partial unique index allows only one `offered` row per delivery at any time. `status` is `offered`, `accepted`, `rejected`, `expired` or `released`. `distance_km` is the value used for ranking.
+
+**delivery_status_history**: append-only, like `order_status_history`: `from_status`, `to_status`, `actor` (`system`, `partner`, `admin`), `actor_user_id` and `note`.
+
+**delivery_locations**: location pings from a partner, with `recorded_at`. Indexed by partner and time.
+
 **favourites**: one row per customer and saved restaurant. The primary key is `(user_id, restaurant_id)`, so saving twice cannot create a duplicate. Both foreign keys cascade on delete. There is an index on `restaurant_id`. Discovery does not add extra columns here: visibility and open state come from the restaurant itself.
 
 ### Menu tables (revision `3f3b13d27540`)
@@ -183,7 +193,7 @@ From [masterprompt.md](masterprompt.md) §7. Each table is introduced in the pha
 | Menus | ~~food_categories, menu_items, menu_item_variants, menu_item_addons, menu_item_addon_groups, inventory~~ | 04 done |
 | Orders | ~~carts, cart_items~~, ~~orders, order_items, order_status_history~~ | carts 06 done; orders 07 done |
 | Payments | ~~payments, payment_webhook_events, refunds~~ | 07 done |
-| Delivery | delivery_partners, deliveries, delivery_status_history, delivery_locations | 09 |
+| Delivery | ~~delivery_partners, deliveries, delivery_offers, delivery_status_history, delivery_locations~~ | 09 done |
 | Engagement | ~~coupons~~, coupon_redemptions, ~~favourites~~, reviews, notifications | coupons and favourites 06 done; usage is counted on `coupons` in 07, so `coupon_redemptions` is not needed yet; reviews and notifications 11 |
 | Administration | platform_settings, restaurant_commissions, audit_logs | 11 |
 

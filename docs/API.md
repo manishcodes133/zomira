@@ -761,6 +761,62 @@ Revenue includes orders that were accepted or are in progress or delivered. Canc
 
 Called by Razorpay. It needs no session cookie. The request is accepted only when the `X-Razorpay-Signature` header matches the raw body under the webhook secret. Each event is stored once by its `X-Razorpay-Event-Id`; a repeat is answered `200` and ignored. Handled events: `payment.captured`, `payment.failed`, `refund.processed`, `refund.failed`. Other events are stored and ignored. See [PAYMENT_FLOW.md](PAYMENT_FLOW.md) for setup.
 
+## Delivery
+
+Partners apply with `profile:read` (any signed-in user). Every other route needs `delivery:work`, which an administrator grants on approval. Each action also checks that the partner is `approved`, so a suspended partner is refused with `403 partner_not_approved`.
+
+Assignment works like this. When the restaurant marks an order `ready_for_pickup`, a delivery is created and offered to the best eligible partner: approved, online, below capacity, not already offered this delivery, and within `DELIVERY_SEARCH_RADIUS_KM` of the restaurant when both have a location. The nearest wins, then the partner with less work, then the earliest registered. An offer lasts `DELIVERY_OFFER_TIMEOUT_SECONDS`. A decline or a timeout moves it to the next partner. After `DELIVERY_MAX_OFFERS` offers the delivery is `assignment_failed`. A delivery with no free partner waits as `searching`. When a partner goes online, waiting deliveries are offered to them.
+
+Offers are checked and expired when partners call the API. See the limits in [PRD.md](PRD.md).
+
+### Delivery partner object
+
+| Field | Notes |
+| --- | --- |
+| `id`, `status`, `availability` | `status`: `pending_review`, `approved`, `rejected`, `suspended`. `availability`: `offline` or `online`. |
+| `vehicle_type`, `vehicle_number`, `city` | `vehicle_type`: `bicycle`, `scooter`, `motorcycle`, `car`. |
+| `review_note` | Reason given on rejection or suspension. |
+| `last_location_at` | Time of the last location share. |
+
+### Delivery object
+
+| Field | Notes |
+| --- | --- |
+| `status` | `searching`, `offered`, `assigned`, `picked_up`, `out_for_delivery`, `delivered`, `assignment_failed`. |
+| `order_number`, `total`, `payment_method` | Copied from the order. |
+| `restaurant_name`, `restaurant_address` | Where to collect the order. |
+| `customer`, `customer_phone` | Delivery address and phone. `null` unless the partner holds the delivery and it is not yet delivered. |
+| `cod_amount`, `cod_collected_at` | For cash orders: the amount to collect and when it was confirmed. |
+| `history` | Status changes, newest last: `from_status`, `to_status`, `actor`, `note`, `created_at`. |
+
+### Endpoints (partner)
+
+- `POST /api/delivery/partner`: apply. Body: `{ "vehicle_type", "vehicle_number"?, "city" }`. Returns `201` with the partner. A second application returns `409 already_registered`.
+- `GET /api/delivery/partner`: own application and status. `404` if none.
+- `POST /api/delivery/partner/availability`: `{ "online": true }`. Going online offers any waiting deliveries.
+- `POST /api/delivery/partner/location`: `{ "latitude", "longitude" }`. Stored as a history row and as the last known location.
+- `GET /api/delivery/offers`: open offers with `restaurant_name`, `restaurant_city`, `distance_km` (straight line), `cod_amount`, `expires_at`. The customer's address is not included.
+- `POST /api/delivery/offers/{offer_id}/accept`: returns the delivery. `409 offer_closed` if it expired or was taken, `409 capacity_reached` if the partner is at their limit.
+- `POST /api/delivery/offers/{offer_id}/decline`: `204`. The delivery moves on to the next partner.
+- `GET /api/delivery/deliveries?limit=`: own deliveries, newest first. Doubles as history.
+- `GET /api/delivery/deliveries/{id}`: one delivery with its history. `404` for other partners' deliveries.
+- `POST /api/delivery/deliveries/{id}/pickup`: `assigned` to `picked_up`. The order moves to `picked_up`.
+- `POST /api/delivery/deliveries/{id}/start`: `picked_up` to `out_for_delivery`. The order moves to `out_for_delivery`.
+- `POST /api/delivery/deliveries/{id}/complete`: `{ "cash_collected": true }`. `out_for_delivery` to `delivered`. For cash orders `cash_collected` must be `true` (`422 cash_not_collected` otherwise). The order is marked paid.
+- `POST /api/delivery/deliveries/{id}/release`: `{ "reason"? }`. Gives back an `assigned` delivery before pickup. It returns to the search, and this partner is not offered it again.
+- `GET /api/delivery/stats`: `delivered_total`, `delivered_today`, `cod_collected_total`, `open_deliveries`, `pending_offers`.
+
+Out-of-order steps return `409 invalid_delivery_transition`.
+
+### Endpoints (administrator)
+
+All require `admin:delivery_partners:review`.
+
+- `GET /api/admin/delivery-partners?status=&limit=&offset=`: applications, oldest first. Includes the applicant's name and email.
+- `POST /api/admin/delivery-partners/{id}/approve`: `pending_review` to `approved`. Grants `delivery_partner`.
+- `POST /api/admin/delivery-partners/{id}/reject`: `{ "reason" }` (3–500 characters). `pending_review` to `rejected`.
+- `POST /api/admin/delivery-partners/{id}/suspend`: `{ "reason" }`. `approved` to `suspended`. Revokes `delivery_partner`.
+
 ## Platform review
 
 All routes require `admin:restaurants:review`.
