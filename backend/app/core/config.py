@@ -56,6 +56,18 @@ class Settings(BaseSettings):
     # GST charged on the food value after discount.
     food_gst_percent: Decimal = Field(default=Decimal("5.00"), ge=0, le=28)
 
+    # Payments. Razorpay keys come from the Razorpay dashboard (test mode first). Online checkout is offered only
+    # when the key pair is set. The webhook secret is set separately in the dashboard's webhook settings.
+    razorpay_key_id: str | None = None
+    razorpay_key_secret: SecretStr | None = None
+    razorpay_webhook_secret: SecretStr | None = None
+    razorpay_api_base_url: str = "https://api.razorpay.com/v1"
+    # Cash on delivery is offered only when enabled, and only for orders up to the limit.
+    cod_enabled: bool = True
+    cod_max_amount: Decimal = Field(default=Decimal("2000.00"), ge=0)
+    # An order that is still awaiting online payment after this many minutes is closed and its stock released.
+    payment_timeout_minutes: int = Field(default=15, ge=5, le=120)
+
     @model_validator(mode="after")
     def _check_s3(self) -> "Settings":
         if self.storage_backend == "s3" and not self.s3_bucket:

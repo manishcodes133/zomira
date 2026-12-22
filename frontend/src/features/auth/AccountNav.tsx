@@ -41,6 +41,9 @@ export function AccountNav() {
           </span>
         )}
       </Link>
+      <Link to="/orders" className="rounded-lg px-3 py-2 hover:bg-background">
+        Orders
+      </Link>
       <Link to="/account" className="rounded-lg px-3 py-2 hover:bg-background">
         Account
       </Link>

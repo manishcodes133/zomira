@@ -1,27 +1,38 @@
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAddresses } from '@/features/addresses/useAddresses'
 import { useCart } from '@/features/cart/useCart'
+import { openRazorpayCheckout } from '@/features/checkout/razorpayCheckout'
 import { quoteOptions, useQuote } from '@/features/checkout/useCheckout'
 import { FoodTypeMarker } from '@/features/discovery/components/FoodTypeMarker'
+import { usePlaceOrder, useVerifyPayment } from '@/features/orders/useOrders'
 import { getErrorMessage } from '@/services/apiClient'
 import type { Issue } from '@/types/commerce'
+import type { PaymentMethod } from '@/types/orders'
 import { formatRupees } from '@/utils/money'
+import { newRequestId } from '@/utils/ids'
 
 /**
- * Checkout at /checkout. It shows the priced order, but nothing is placed yet: payment and order creation
- * arrive in Phase 07. Every amount here comes from the server's quote.
+ * Checkout at /checkout. Every amount shown comes from the server's quote, and the order is created by the server.
+ * Online payments are confirmed by the server before the order counts as paid.
  */
 export default function CheckoutPage() {
   const cart = useCart()
   const addresses = useAddresses()
   const queryClient = useQueryClient()
+  const navigate = useNavigate()
+  const placeOrder = usePlaceOrder()
+  const verifyPayment = useVerifyPayment()
   const [chosenAddressId, setChosenAddressId] = useState<string | null>(null)
   const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null)
   const [couponInput, setCouponInput] = useState('')
   const [couponError, setCouponError] = useState<string | null>(null)
   const [applying, setApplying] = useState(false)
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('razorpay')
+  // One id per checkout attempt: a double click sends the same id, so only one order is created.
+  const [requestId] = useState(newRequestId)
+  const [placeError, setPlaceError] = useState<string | null>(null)
 
   const defaultAddress = addresses.data?.find((address) => address.is_default) ?? addresses.data?.[0] ?? null
   const addressId = chosenAddressId ?? defaultAddress?.id ?? null
@@ -53,6 +64,35 @@ export default function CheckoutPage() {
         </Link>
       </section>
     )
+  }
+
+  const submitOrder = async () => {
+    if (!addressId) return
+    setPlaceError(null)
+    try {
+      const result = await placeOrder.mutateAsync({
+        address_id: addressId,
+        coupon_code: appliedCoupon ?? undefined,
+        payment_method: paymentMethod,
+        client_request_id: requestId,
+      })
+      const orderId = result.order.id
+      if (!result.checkout) {
+        navigate(`/orders/${orderId}`)
+        return
+      }
+      // Online: the modal reports back; the server decides whether the order is paid.
+      const finish = () => navigate(`/orders/${orderId}`)
+      await openRazorpayCheckout(result.checkout, {
+        onSuccess: (response) => {
+          verifyPayment.mutate({ id: orderId, input: response }, { onSettled: finish })
+        },
+        onDismiss: finish,
+        onFailure: (message) => setPlaceError(message),
+      })
+    } catch (error) {
+      setPlaceError(getErrorMessage(error))
+    }
   }
 
   const applyCoupon = async (event: FormEvent<HTMLFormElement>) => {
@@ -237,17 +277,51 @@ export default function CheckoutPage() {
 
               {quote.data.issues.length > 0 && <IssueList issues={quote.data.issues} />}
 
-              <button
-                type="button"
-                disabled
-                aria-describedby="payment-note"
-                className="rounded-lg bg-secondary/10 px-5 py-3 font-semibold text-muted"
-              >
-                Place order
-              </button>
-              <p id="payment-note" className="text-xs text-muted">
-                Payment and order placement arrive in the next phase. Nothing has been charged.
-              </p>
+              <fieldset className="flex flex-col gap-2">
+                <legend className="mb-1 text-sm font-semibold">Payment</legend>
+                {(
+                  [
+                    ['razorpay', 'Pay online', 'Cards, UPI, netbanking and wallets through Razorpay.'],
+                    ['cod', 'Cash on delivery', 'Pay in cash when your order arrives. Available for smaller orders.'],
+                  ] as const
+                ).map(([value, label, help]) => (
+                  <label
+                    key={value}
+                    className={`flex cursor-pointer gap-3 rounded-lg border p-3 text-sm ${
+                      paymentMethod === value ? 'border-primary bg-primary/5' : 'border-secondary/20'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="payment-method"
+                      value={value}
+                      className="mt-1"
+                      checked={paymentMethod === value}
+                      onChange={() => setPaymentMethod(value)}
+                    />
+                    <span>
+                      <span className="block font-semibold">{label}</span>
+                      <span className="text-muted">{help}</span>
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+
+              {quote.data.can_place_order && (
+                <button
+                  type="button"
+                  onClick={() => void submitOrder()}
+                  disabled={placeOrder.isPending || verifyPayment.isPending}
+                  className="rounded-lg bg-primary px-5 py-3 font-semibold text-white hover:bg-primary-dark disabled:opacity-60"
+                >
+                  {placeOrder.isPending ? 'Placing order…' : paymentMethod === 'cod' ? 'Place order' : `Pay ${formatRupees(quote.data.totals.total)}`}
+                </button>
+              )}
+              {placeError && (
+                <p role="alert" className="text-sm text-error">
+                  {placeError}
+                </p>
+              )}
             </>
           )}
         </aside>

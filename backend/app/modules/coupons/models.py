@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Numeric, String, Boolean
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Integer, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -15,7 +15,8 @@ class Coupon(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     """A discount code. restaurant_id NULL means the coupon works at every restaurant.
 
     Created directly in the database until the admin coupon screens arrive in Phase 11.
-    Usage limits are enforced when orders are placed (Phase 07), which is when redemptions are recorded.
+    usage_limit NULL means unlimited. redemption_count is incremented when an order is placed with the coupon and
+    decremented again if that order is released (cancelled, rejected, or its payment failed).
     """
 
     __tablename__ = "coupons"
@@ -27,6 +28,11 @@ class Coupon(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         CheckConstraint("max_discount IS NULL OR max_discount > 0", name="max_discount_positive"),
         CheckConstraint("min_order_amount >= 0", name="min_order_non_negative"),
         CheckConstraint("starts_at IS NULL OR ends_at IS NULL OR starts_at < ends_at", name="window_ordered"),
+        CheckConstraint("usage_limit IS NULL OR usage_limit > 0", name="usage_limit_positive"),
+        CheckConstraint("redemption_count >= 0", name="redemption_count_non_negative"),
+        CheckConstraint(
+            "usage_limit IS NULL OR redemption_count <= usage_limit", name="redemptions_within_limit"
+        ),
     )
 
     code: Mapped[str] = mapped_column(String(32), unique=True)
@@ -41,3 +47,5 @@ class Coupon(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    usage_limit: Mapped[int | None] = mapped_column(Integer)
+    redemption_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")

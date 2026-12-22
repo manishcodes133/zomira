@@ -25,6 +25,8 @@ def check_coupon(
         raise CouponInvalidError("expired", "This coupon has expired.")
     if coupon.restaurant_id is not None and coupon.restaurant_id != restaurant_id:
         raise CouponInvalidError("wrong_restaurant", "This coupon is not valid for this restaurant.")
+    if coupon.usage_limit is not None and coupon.redemption_count >= coupon.usage_limit:
+        raise CouponInvalidError("exhausted", "This coupon has been fully used.")
     if subtotal < coupon.min_order_amount:
         raise CouponInvalidError(
             "below_minimum",

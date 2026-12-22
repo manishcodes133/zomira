@@ -43,14 +43,16 @@ def insert_coupon(
     starts_at: str | None = None,
     ends_at: str | None = None,
     is_active: bool = True,
+    usage_limit: int | None = None,
 ) -> None:
     """Coupons have no API until Phase 11, so tests create them directly in the test database."""
     with psycopg.connect(sync_database_url(), autocommit=True) as conn:
         conn.execute(
             """
             INSERT INTO coupons (id, code, description, discount_type, value, max_discount, min_order_amount,
-                                 restaurant_id, starts_at, ends_at, is_active, created_at, updated_at)
-            VALUES (gen_random_uuid(), %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, now(), now())
+                                 restaurant_id, starts_at, ends_at, is_active, usage_limit, redemption_count,
+                                 created_at, updated_at)
+            VALUES (gen_random_uuid(), %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 0, now(), now())
             """,
             (
                 code,
@@ -63,5 +65,6 @@ def insert_coupon(
                 starts_at,
                 ends_at,
                 is_active,
+                usage_limit,
             ),
         )

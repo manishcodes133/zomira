@@ -27,6 +27,22 @@ PostgreSQL 17, accessed through SQLAlchemy 2.0 (async) with the psycopg 3 driver
 
 Prices are not stored in the cart. Money is `NUMERIC(10, 2)`, and every amount is recalculated from the menu on each request.
 
+### Orders, payments and refunds (revision `49347504ccc9`)
+
+**orders**: one row per placed order. `order_number` is a short human code (`ZM` plus 8 characters). `client_request_id` is unique per customer (`client_request_once`), so a repeated checkout returns the same order. Recipient, phone and address, restaurant name, dish prices and totals are copied at placement. `status` and `payment_status` are checked against the enums in `app/modules/orders/constants.py`. `stock_released` records that reserved stock and coupon use were given back, so this happens once. `pending_expires_at` is set for online orders and indexed with `status` for the expiry check. `coupon_id` is set NULL if the coupon is deleted, and `coupon_code` keeps the code.
+
+**order_items**: one row per line. `name`, `food_type`, `variant_name` and the `addons` JSON (`[{name, price}]`) are snapshots. `menu_item_id` is kept for stock and reporting and set NULL if the dish is deleted.
+
+**order_status_history**: append-only. One row for each status change with `from_status`, `to_status`, `actor` (`customer`, `restaurant`, `payment`, `system`, `delivery`), `actor_user_id` and `note`.
+
+**payments**: one row per payment attempt. Online attempts carry the gateway `provider_order_id` and, once paid, `provider_payment_id` (both unique). Cash orders have one row with status `cod_pending`. `status` is `created`, `paid`, `failed`, `refunded` or `cod_pending`.
+
+**payment_webhook_events**: one row per verified gateway event. `event_id` is unique, which makes a redelivered event a no-op. `payload` keeps the event as received. `processed_at` is set when the event has been applied.
+
+**refunds**: one row per refund request, with `provider_refund_id` (unique), `status` (`pending`, `processed`, `failed`) and the reason.
+
+**coupons** gained `usage_limit` (NULL = unlimited) and `redemption_count`, with checks that the count is never negative and never above the limit. This replaces a separate redemptions table for now. It counts orders, not customers, so per-customer limits are not enforced yet.
+
 ### Favourites table (revision `ec807d9afc7b`)
 
 **favourites**: one row per customer and saved restaurant. The primary key is `(user_id, restaurant_id)`, so saving twice cannot create a duplicate. Both foreign keys cascade on delete. There is an index on `restaurant_id`. Discovery does not add extra columns here: visibility and open state come from the restaurant itself.
@@ -165,10 +181,10 @@ From [masterprompt.md](masterprompt.md) §7. Each table is introduced in the pha
 | Identity | ~~users, roles, permissions, user_roles, refresh_tokens, user_addresses~~ | 02 done; addresses 06 done |
 | Restaurants | ~~restaurants, restaurant_staff, restaurant_operating_hours, restaurant_categories, cuisines, restaurant_cuisines~~ | 03 done |
 | Menus | ~~food_categories, menu_items, menu_item_variants, menu_item_addons, menu_item_addon_groups, inventory~~ | 04 done |
-| Orders | ~~carts, cart_items~~, orders, order_items, order_status_history | carts 06 done; orders 07 |
-| Payments | payments, payment_webhook_events, refunds | 07 |
+| Orders | ~~carts, cart_items~~, ~~orders, order_items, order_status_history~~ | carts 06 done; orders 07 done |
+| Payments | ~~payments, payment_webhook_events, refunds~~ | 07 done |
 | Delivery | delivery_partners, deliveries, delivery_status_history, delivery_locations | 09 |
-| Engagement | ~~coupons~~, coupon_redemptions, ~~favourites~~, reviews, notifications | coupons and favourites 06 done; redemptions 07, reviews and notifications 11 |
+| Engagement | ~~coupons~~, coupon_redemptions, ~~favourites~~, reviews, notifications | coupons and favourites 06 done; usage is counted on `coupons` in 07, so `coupon_redemptions` is not needed yet; reviews and notifications 11 |
 | Administration | platform_settings, restaurant_commissions, audit_logs | 11 |
 
 ## Common commands

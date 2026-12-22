@@ -25,20 +25,32 @@ The complete functional specification is [masterprompt.md](masterprompt.md) (sec
 | 04 | Menu management: categories, dishes, variants, add-ons, images in S3-compatible storage, availability, stock | **Complete** (see limitations below) |
 | 05 | Customer experience: homepage, search and filters, restaurant page with menu, favourites | **Complete** (see limitations below) |
 | 06 | Cart and checkout: cart, cart validation, address management, coupons, pricing engine, taxes, delivery fees, checkout summary | **Complete** (see limitations below) |
-| 07 | Orders and payments | Not started |
+| 07 | Orders and payments: order creation from the cart, order state machine and history, Razorpay (orders, verification, webhooks, refunds), cash on delivery, restaurant accept and reject | **Complete** (see limitations below) |
 | 08 | Restaurant dashboard | Not started |
 | 09 | Delivery management | Not started |
 | 10 | Real-time and notifications | Not started |
 | 11 | Super admin | Not started |
 | 12 | Production readiness | Not started |
 
+## Known limits after Phase 07
+
+- Razorpay is implemented and tested against a fake gateway. It has not been run against live Razorpay test keys in this repository. Run it once with test keys before relying on it. See [PAYMENT_FLOW.md](PAYMENT_FLOW.md).
+- Delivery steps (picked up, out for delivery, delivered) exist in the state machine but have no endpoints. Delivery partners, assignment and cash collection arrive in Phase 09. Cash orders stay `cod_due` until then.
+- The restaurant dashboard has API endpoints for the order queue and status changes, but no UI. Phase 08 builds it.
+- Restaurant-side cancellation after acceptance, delivery assignment failure, partner cancellation and preparation delays are not implemented (Phase 09 and 10).
+- An unpaid online order is closed after 15 minutes. The check runs when a customer places, lists or opens an order. A background job arrives in Phase 10.
+- Refunds are full-amount only. A failed refund stays `refund_pending` for manual follow-up.
+- Coupon limits count orders, not customers. A customer can use a limited coupon more than once while the total stays under the limit.
+- Customers see Cash on delivery and Pay online in checkout. The server refuses cash orders above `COD_MAX_AMOUNT` or when online payment is not configured, and the checkout shows that message. The quote does not yet say which methods are available.
+- Order numbers are random, not sequential. A collision would fail placement with a server error. The chance is negligible at current volumes, but it is not retried.
+
 ## Known limits after Phase 06
 
-- Checkout prices the order and stops there. Nothing is placed, paid or saved. Order creation and payment arrive in Phase 07.
+- Checkout is priced by the server, and the order is created from the same pricing. Placement and payment are in Phase 07.
 - The tax rate (GST 5% on food), delivery fee (₹40) and free-delivery threshold (₹500) are placeholders in settings. They are not confirmed tax or commercial terms.
 - Delivery fees are flat. There is no distance or map calculation.
 - Addresses are saved as typed. There is no delivery-area check, no geocoding and no map pin.
-- Coupons have no admin screens or API until Phase 11. Test and seed coupons are created directly in the database. Their usage limits are enforced when orders are placed (Phase 07).
+- Coupons have no admin screens or API until Phase 11. Test and seed coupons are created directly in the database. Usage limits (`usage_limit`) are enforced when orders are placed.
 - A customer has one cart, and it holds dishes from one restaurant. Multi-restaurant carts are not supported.
 - Cart prices are recalculated on every read. The customer sees a changed price, but nothing warns them before checkout that it changed.
 - Deleting a dish, size or add-on from the menu changes existing carts without notice. Lines for deleted dishes or sizes disappear. Lines that lost an add-on are flagged as needing review.
@@ -63,7 +75,7 @@ The complete functional specification is [masterprompt.md](masterprompt.md) (sec
 - Restaurant logo and cover images are not implemented yet, only dish photos.
 - The S3 storage backend is tested against an in-process S3 mock (moto), not a live bucket. Run one end-to-end upload against your real bucket before production.
 - Local storage (`STORAGE_BACKEND=local`) is for development only. It does not work across several API instances.
-- Stock is set manually. Orders do not decrement it until Phase 07.
+- Stock is set manually by the restaurant. Orders reserve it when placed and give it back when cancelled, rejected or unpaid (Phase 07).
 - The menu tree is returned in full, without pagination.
 - Overnight opening hours (closing after midnight) are not supported.
 - Ownership transfer is not supported.

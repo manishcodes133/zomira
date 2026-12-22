@@ -79,7 +79,17 @@ Unexpected failures return `500` with code `internal_error` and a generic messag
 | 422 | `invalid_options` | Size or add-on choice does not match the dish's current rules |
 | 422 | `quantity_limit` | More than 20 of one dish in one line |
 | 422 | `cart_full` | More than 30 different lines in the cart |
-| 422 | `coupon_invalid` | The coupon cannot be used. `details.reason` says why. |
+| 422 | `coupon_invalid` | The coupon cannot be used. `details.reason` says why (`not_found`, `not_started`, `expired`, `wrong_restaurant`, `below_minimum`, `exhausted`). |
+| 409 | `checkout_blocked` | The order cannot be placed yet. `details` lists the blocking issues. |
+| 422 | `cod_unavailable` | Cash on delivery is off, or the order is above the cash limit |
+| 409 | `invalid_transition` | The order cannot move to that status from its current status |
+| 400 | `payment_signature_invalid` | The checkout signature did not match. Nothing changed. |
+| 409 | `payment_not_captured` | The gateway has not captured the payment yet |
+| 409 | `payment_mismatch` | The payment's order or amount does not match this order |
+| 409 | `payment_window_closed` | The order was not paid in time and has been closed |
+| 400 | `invalid_webhook_signature` | Webhook signature missing or wrong. Nothing was stored. |
+| 409 | `webhook_retry` | The event refers to a record not saved yet. The gateway retries. |
+| 502 | `payment_provider_error` | The gateway call failed. The provider error is logged, not returned. |
 
 ## Health
 
@@ -578,7 +588,7 @@ Deleting a dish, a size or an add-on from the menu also changes the cart. Deleti
 
 ## Checkout
 
-`POST /api/checkout/quote` prices the cart for one delivery address. It saves nothing. Order creation and payment are Phase 07.
+`POST /api/checkout/quote` prices the cart for one delivery address. It saves nothing. Placing the order is `POST /api/orders` below.
 
 Request:
 
@@ -588,7 +598,7 @@ Request:
 
 `coupon_code` is optional and case-insensitive.
 
-Response (`200`): the restaurant, lines (same shape as the cart), the address, the applied coupon, `totals`, `issues`, and `can_place_order`.
+Response (`200`): the restaurant, lines (same shape as the cart), the address, the applied coupon, `totals`, `issues`, and `can_place_order`. Place the order with `POST /api/orders`, which prices the cart again on the server.
 
 ```json
 {
@@ -633,7 +643,103 @@ Other errors: `404` if the address is not yours, `409` `cart_empty` if there is 
 
 `issues` lists everything blocking an order. `can_place_order` is `false` while any issue remains. The quote still returns `200` so the page can show the totals and the reasons together.
 
-Coupons have no API yet. They are created in the database (the admin screens arrive in Phase 11). Their usage limits are enforced when orders are placed in Phase 07.
+Coupons have no API yet. They are created in the database (the admin screens arrive in Phase 11). A coupon with `usage_limit` set stops counting after that many orders; cancelled, rejected or failed orders give their use back.
+
+## Orders
+
+An order is created from the cart in one step. Amounts, dish names, prices and the delivery address are copied into the order at that moment, so later menu or address edits never change it. Every status change is recorded in `history`. Statuses are listed in [ORDER_LIFECYCLE.md](ORDER_LIFECYCLE.md).
+
+### Order object
+
+```json
+{
+  "id": "uuid",
+  "order_number": "ZMK7P2QA3",
+  "status": "placed",
+  "payment_method": "cod",
+  "payment_status": "cod_due",
+  "restaurant_id": "uuid",
+  "restaurant_name": "Spice Route",
+  "item_count": 2,
+  "total": "672.00",
+  "currency": "INR",
+  "created_at": "2026-12-21T07:30:00Z",
+  "items": [
+    { "id": "uuid", "name": "Butter Chicken", "food_type": "non_veg", "variant_name": null,
+      "addons": [{ "name": "Extra gravy", "price": "30.00" }],
+      "unit_price": "320.00", "quantity": 2, "line_total": "640.00" }
+  ],
+  "address": { "recipient_name": "Asha Rao", "phone": "9876543210", "line1": "12 MG Road", "line2": null,
+               "landmark": null, "city": "Mumbai", "state": "Maharashtra", "postal_code": "400001" },
+  "totals": { "subtotal": "640.00", "discount": "0.00", "taxable_amount": "640.00", "tax_percent": "5.00",
+              "tax": "32.00", "delivery_fee": "0.00", "total": "672.00", "currency": "INR" },
+  "coupon_code": null,
+  "cancellation_reason": null,
+  "placed_at": "2026-12-21T07:30:00Z",
+  "pending_expires_at": null,
+  "can_cancel": true,
+  "can_retry_payment": false,
+  "history": [{ "from_status": null, "to_status": "placed", "note": null, "created_at": "..." }],
+  "payments": [{ "provider": "cod", "status": "cod_pending", "failure_reason": null, "created_at": "..." }],
+  "refunds": []
+}
+```
+
+The list endpoint returns the same object without `items`, `address`, `totals`, `history`, `payments` and `refunds`.
+
+### Endpoints (customer)
+
+Customers hold `profile:read`. Every order is private to the customer who placed it: another customer gets `404`.
+
+| Method and path | Purpose |
+| --- | --- |
+| `POST /api/orders` | Place an order from the cart. Returns `201` `{ "order", "checkout" }`. `checkout` is set only for online payment. |
+| `GET /api/orders?limit=` | Orders newest first. `limit` is 1–50, default 20. |
+| `GET /api/orders/{id}` | One order with its history |
+| `POST /api/orders/{id}/cancel` | Cancel. Body `{ "reason": "..." }` is optional. |
+| `POST /api/orders/{id}/payment-attempts` | Start another online attempt while the order is `pending_payment`. Returns `201` with the checkout fields. |
+| `POST /api/orders/{id}/payments/razorpay/verify` | Confirm a checkout with the gateway. Body: `razorpay_order_id`, `razorpay_payment_id`, `razorpay_signature`. Returns the order. |
+
+Place order body:
+
+```json
+{
+  "address_id": "uuid",
+  "coupon_code": "SAVE50",
+  "payment_method": "razorpay",
+  "client_request_id": "0b8f0c2e-6f1a-4c9e-9d1e-2f7a6b3c4d5e"
+}
+```
+
+`payment_method` is `razorpay` or `cod`. `client_request_id` (8–64 characters, letters, digits, `-` and `_`) is generated by the browser once per checkout. Sending the same id again returns the same order and does not create a second one, even after the cart has been emptied.
+
+Placement runs in one transaction with the cart locked. It re-checks the cart (the same rules as the quote), reserves stock for each dish, counts the coupon use, saves the order and empties the cart. Errors:
+
+- `409 checkout_blocked`: closed, sold out, below minimum, or the restaurant is not taking orders. Nothing changes.
+- `409 item_unavailable`: not enough stock for a dish.
+- `422 coupon_invalid`: the coupon was used up, or the other coupon reasons.
+- `422 cod_unavailable`: see [PAYMENT_FLOW.md](PAYMENT_FLOW.md).
+- `503 service_unavailable`: online payment is not configured on this server.
+
+Cancellation (`POST /cancel`) is allowed while the order is `pending_payment` or `placed`. A cash order is cancelled at once. A paid order moves to `refund_pending` and is refunded through the gateway. Once the restaurant accepts, the customer cannot cancel (`409 invalid_transition`).
+
+### Endpoints (restaurant)
+
+Restaurant staff hold `restaurant:view`. Non-members get `404`, as for any restaurant they cannot see. Platform administrators can read but cannot change status.
+
+| Method and path | Purpose |
+| --- | --- |
+| `GET /api/restaurants/{id}/orders?status=placed&status=confirmed&limit=` | Orders for the restaurant, newest first. Repeat `status` to filter. |
+| `GET /api/restaurants/{id}/orders/{order_id}` | One order |
+| `POST /api/restaurants/{id}/orders/{order_id}/status` | Body `{ "to_status": "confirmed" \| "preparing" \| "ready_for_pickup" \| "rejected", "reason": "..." }` |
+
+Rejecting an unpaid cash order sets it to `rejected` and returns the stock. Rejecting a paid order sets it to `refund_pending` and starts the refund.
+
+## Payments
+
+### `POST /api/payments/razorpay/webhook`
+
+Called by Razorpay. It needs no session cookie. The request is accepted only when the `X-Razorpay-Signature` header matches the raw body under the webhook secret. Each event is stored once by its `X-Razorpay-Event-Id`; a repeat is answered `200` and ignored. Handled events: `payment.captured`, `payment.failed`, `refund.processed`, `refund.failed`. Other events are stored and ignored. See [PAYMENT_FLOW.md](PAYMENT_FLOW.md) for setup.
 
 ## Platform review
 
