@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 
@@ -42,6 +42,12 @@ class RestaurantStatusIn(BaseModel):
 
     to_status: RestaurantTarget
     reason: str | None = Field(default=None, max_length=200)
+
+
+class PrepDelayIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    minutes: int = Field(ge=5, le=60)
 
 
 class AddonOut(BaseModel):
@@ -123,6 +129,7 @@ class OrderOut(OrderSummaryOut):
     totals: OrderTotalsOut
     coupon_code: str | None
     cancellation_reason: str | None
+    prep_delay_minutes: int
     placed_at: datetime | None
     pending_expires_at: datetime | None
     can_cancel: bool
@@ -147,6 +154,34 @@ class CheckoutOut(BaseModel):
 class PlaceOrderOut(BaseModel):
     order: OrderOut
     checkout: CheckoutOut | None
+
+
+class DailyPointOut(BaseModel):
+    date: date
+    orders: int
+    revenue: Decimal
+
+
+class TopItemOut(BaseModel):
+    name: str
+    quantity: int
+    revenue: Decimal
+
+
+class RestaurantSummaryOut(BaseModel):
+    """Figures for the dashboard. Revenue counts orders that the restaurant accepted or that are now in progress
+    or delivered. Cancelled, rejected, unpaid and refunded orders are excluded."""
+
+    days: int
+    from_date: date
+    to_date: date
+    orders: int
+    open_orders: int
+    revenue: Decimal
+    average_acceptance_minutes: Decimal | None
+    by_status: dict[str, int]
+    top_items: list[TopItemOut]
+    daily: list[DailyPointOut]
 
 
 def is_online(method: str) -> bool:

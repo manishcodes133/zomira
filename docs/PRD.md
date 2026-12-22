@@ -26,11 +26,19 @@ The complete functional specification is [masterprompt.md](masterprompt.md) (sec
 | 05 | Customer experience: homepage, search and filters, restaurant page with menu, favourites | **Complete** (see limitations below) |
 | 06 | Cart and checkout: cart, cart validation, address management, coupons, pricing engine, taxes, delivery fees, checkout summary | **Complete** (see limitations below) |
 | 07 | Orders and payments: order creation from the cart, order state machine and history, Razorpay (orders, verification, webhooks, refunds), cash on delivery, restaurant accept and reject | **Complete** (see limitations below) |
-| 08 | Restaurant dashboard | Not started |
+| 08 | Restaurant dashboard: live order queue with accept, reject, preparation steps and delay notes; menu administration (Phase 04); analytics summary | **Complete** (see limitations below) |
 | 09 | Delivery management | Not started |
 | 10 | Real-time and notifications | Not started |
 | 11 | Super admin | Not started |
 | 12 | Production readiness | Not started |
+
+## Known limits after Phase 08
+
+- The live queue refreshes every 15 seconds. New orders do not push to the screen until WebSockets arrive in Phase 10.
+- Preparation delays are advisory. They are shown to the customer, but they do not move the promised time or change payment.
+- The dashboard covers revenue, status counts, acceptance time, top dishes and daily totals. It has no per-dish or per-hour breakdowns, no export and no comparison with earlier periods.
+- Menu administration is the Phase 04 menu screens, linked from the restaurant page. The dashboard does not repeat it.
+- Staff with the `restaurant:view` permission can accept, reject and advance orders. There is no separate kitchen role yet.
 
 ## Known limits after Phase 07
 

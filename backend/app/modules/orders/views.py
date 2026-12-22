@@ -79,6 +79,7 @@ def order_out(order: Order, now: datetime) -> OrderOut:
         ),
         coupon_code=order.coupon_code,
         cancellation_reason=order.cancellation_reason,
+        prep_delay_minutes=order.prep_delay_minutes,
         placed_at=order.placed_at,
         pending_expires_at=order.pending_expires_at,
         can_cancel=order.status in CANCELLABLE,

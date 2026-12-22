@@ -83,6 +83,7 @@ Unexpected failures return `500` with code `internal_error` and a generic messag
 | 409 | `checkout_blocked` | The order cannot be placed yet. `details` lists the blocking issues. |
 | 422 | `cod_unavailable` | Cash on delivery is off, or the order is above the cash limit |
 | 409 | `invalid_transition` | The order cannot move to that status from its current status |
+| 409 | `delay_limit` | The preparation delay would exceed 120 minutes in total |
 | 400 | `payment_signature_invalid` | The checkout signature did not match. Nothing changed. |
 | 409 | `payment_not_captured` | The gateway has not captured the payment yet |
 | 409 | `payment_mismatch` | The payment's order or amount does not match this order |
@@ -729,11 +730,30 @@ Restaurant staff hold `restaurant:view`. Non-members get `404`, as for any resta
 
 | Method and path | Purpose |
 | --- | --- |
-| `GET /api/restaurants/{id}/orders?status=placed&status=confirmed&limit=` | Orders for the restaurant, newest first. Repeat `status` to filter. |
+| `GET /api/restaurants/{id}/orders?status=placed&status=confirmed&limit=` | Orders for the restaurant, newest first, as full order objects (items, address, history). Repeat `status` to filter. |
+| `GET /api/restaurants/{id}/orders/summary?days=7` | Dashboard figures for the last 1–31 restaurant days (see below) |
 | `GET /api/restaurants/{id}/orders/{order_id}` | One order |
 | `POST /api/restaurants/{id}/orders/{order_id}/status` | Body `{ "to_status": "confirmed" \| "preparing" \| "ready_for_pickup" \| "rejected", "reason": "..." }` |
+| `POST /api/restaurants/{id}/orders/{order_id}/delay` | Body `{ "minutes": 5 to 60 }`. Adds to the preparation time shown to the customer. Only after the order is accepted. The total cannot exceed 120 minutes (`409 delay_limit`). |
 
 Rejecting an unpaid cash order sets it to `rejected` and returns the stock. Rejecting a paid order sets it to `refund_pending` and starts the refund.
+
+### Dashboard summary
+
+`GET /api/restaurants/{id}/orders/summary?days=7` covers the last `days` restaurant days, India time, counting today.
+
+```json
+{
+  "days": 7, "from_date": "2026-12-16", "to_date": "2026-12-22",
+  "orders": 42, "open_orders": 3, "revenue": "18450.00",
+  "average_acceptance_minutes": "4.2",
+  "by_status": { "delivered": 30, "rejected": 2, "placed": 3 },
+  "top_items": [{ "name": "Butter Chicken", "quantity": 51, "revenue": "16320.00" }],
+  "daily": [{ "date": "2026-12-16", "orders": 6, "revenue": "2640.00" }]
+}
+```
+
+Revenue includes orders that were accepted or are in progress or delivered. Cancelled, rejected, unpaid and refunded orders are excluded. `average_acceptance_minutes` is the mean time from placement to acceptance, or `null` when nothing was accepted in the period. The top dishes are the five best sellers by quantity.
 
 ## Payments
 

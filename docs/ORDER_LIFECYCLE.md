@@ -1,6 +1,6 @@
 # Order Lifecycle
 
-**Status: implemented through Phase 07** for placement, payment, cancellation, restaurant acceptance and refunds. Delivery steps (`picked_up`, `out_for_delivery`, `delivered`) are defined in the state machine but have no endpoints until Phase 09.
+**Status: implemented through Phase 08** for placement, payment, cancellation, restaurant acceptance and refunds. Delivery steps (`picked_up`, `out_for_delivery`, `delivered`) are defined in the state machine but have no endpoints until Phase 09.
 
 The rules live in `app/modules/orders/state_machine.py` as a table. Each allowed move names the actors that may request it. Anything not in the table is refused with `409 invalid_transition`. The table is unit-tested in `tests/test_order_state_machine.py`.
 

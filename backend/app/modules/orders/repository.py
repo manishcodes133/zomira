@@ -64,12 +64,10 @@ class OrderRepository:
         return list(result.scalars().all())
 
     async def list_for_restaurant(self, restaurant_id: uuid.UUID, statuses: list[str], limit: int) -> list[Order]:
-        query = select(Order).where(Order.restaurant_id == restaurant_id)
+        query = _detail_options(select(Order).where(Order.restaurant_id == restaurant_id))
         if statuses:
             query = query.where(Order.status.in_(statuses))
-        result = await self._session.execute(
-            query.order_by(Order.created_at.desc()).limit(min(limit, LIST_LIMIT_MAX)).options(selectinload(Order.items))
-        )
+        result = await self._session.execute(query.order_by(Order.created_at.desc()).limit(min(limit, LIST_LIMIT_MAX)))
         return list(result.scalars().all())
 
     async def due_pending_ids(self, now: datetime, limit: int, user_id: uuid.UUID | None = None) -> list[uuid.UUID]:

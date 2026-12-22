@@ -6,7 +6,7 @@ from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
-from app.core.exceptions import ForbiddenError, NotFoundError
+from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError
 from app.integrations.payments import registry
 from app.modules.addresses.models import UserAddress
 from app.modules.cart.evaluation import LineEvaluation
@@ -39,13 +39,16 @@ from app.modules.orders.schemas import (
     PlaceOrderIn,
     PlaceOrderOut,
     RestaurantStatusIn,
+    RestaurantSummaryOut,
     VerifyPaymentIn,
 )
+from app.modules.orders.analytics import restaurant_summary
 from app.modules.orders.views import order_out, summary_out
 from app.modules.restaurants.access import resolve_access
 from app.modules.restaurants.constants import Membership
 from app.modules.users.models import User
 
+MAX_PREP_DELAY_MINUTES = 120
 # Customers and restaurants see at most this many orders in one list.
 EXPIRY_SWEEP_LIMIT = 50
 ORDER_NUMBER_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"  # no 0/O or 1/I/L, so numbers can be read aloud
@@ -176,11 +179,11 @@ class OrderService:
     # ----- Restaurant --------------------------------------------------------------------------------------------
 
     async def list_for_restaurant(
-        self, user: User, restaurant_id: uuid.UUID, statuses: list[str], limit: int
-    ) -> list[OrderSummaryOut]:
+        self, user: User, restaurant_id: uuid.UUID, statuses: list[str], limit: int, now: datetime
+    ) -> list[OrderOut]:
         await resolve_access(self._session, restaurant_id, user)
         orders = await self._orders.list_for_restaurant(restaurant_id, statuses, limit)
-        return [summary_out(order) for order in orders]
+        return [order_out(order, now) for order in orders]
 
     async def get_for_restaurant(self, user: User, restaurant_id: uuid.UUID, order_id: uuid.UUID, now: datetime) -> OrderOut:
         await resolve_access(self._session, restaurant_id, user)
@@ -214,6 +217,47 @@ class OrderService:
             )
         await self._session.commit()
         saved = await self._orders.get_for_restaurant(restaurant_id, order.id)
+        assert saved is not None
+        return order_out(saved, now)
+
+    async def add_preparation_delay(
+        self, user: User, restaurant_id: uuid.UUID, order_id: uuid.UUID, minutes: int, now: datetime
+    ) -> OrderOut:
+        access = await resolve_access(self._session, restaurant_id, user)
+        if access.membership == Membership.ADMIN:
+            raise ForbiddenError("Platform administrators cannot change order status.")
+        order = await self._orders.lock(order_id)
+        if order is None or order.restaurant_id != restaurant_id:
+            raise NotFoundError("Order not found.")
+        if order.status not in (OrderStatus.CONFIRMED.value, OrderStatus.PREPARING.value):
+            raise OrderTransitionError("A delay can be added only after the restaurant accepts the order.")
+        total = order.prep_delay_minutes + minutes
+        if total > MAX_PREP_DELAY_MINUTES:
+            raise ConflictError(
+                f"The preparation delay cannot exceed {MAX_PREP_DELAY_MINUTES} minutes in total.",
+                code="delay_limit",
+            )
+        order.prep_delay_minutes = total
+        self._session.add(
+            history_row(
+                order,
+                order.status,
+                order.status,
+                Actor.RESTAURANT.value,
+                user.id,
+                f"Preparation delayed by {minutes} minutes.",
+                now,
+            )
+        )
+        await self._session.commit()
+        return await self._reload_restaurant(restaurant_id, order.id, now)
+
+    async def dashboard_summary(self, user: User, restaurant_id: uuid.UUID, days: int, now: datetime) -> RestaurantSummaryOut:
+        await resolve_access(self._session, restaurant_id, user)
+        return await restaurant_summary(self._session, restaurant_id, days, now)
+
+    async def _reload_restaurant(self, restaurant_id: uuid.UUID, order_id: uuid.UUID, now: datetime) -> OrderOut:
+        saved = await self._orders.get_for_restaurant(restaurant_id, order_id)
         assert saved is not None
         return order_out(saved, now)
 

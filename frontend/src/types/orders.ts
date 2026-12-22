@@ -68,6 +68,7 @@ export interface OrderDetail extends OrderSummary {
   }
   coupon_code: string | null
   cancellation_reason: string | null
+  prep_delay_minutes: number
   placed_at: string | null
   pending_expires_at: string | null
   can_cancel: boolean
@@ -105,3 +106,19 @@ export interface VerifyPaymentInput {
   razorpay_payment_id: string
   razorpay_signature: string
 }
+
+/** Restaurant dashboard figures. Dates are restaurant days (India time), as YYYY-MM-DD. */
+export interface RestaurantSummary {
+  days: number
+  from_date: string
+  to_date: string
+  orders: number
+  open_orders: number
+  revenue: string
+  average_acceptance_minutes: string | null
+  by_status: Record<string, number>
+  top_items: { name: string; quantity: number; revenue: string }[]
+  daily: { date: string; orders: number; revenue: string }[]
+}
+
+export type RestaurantOrderTarget = 'confirmed' | 'preparing' | 'ready_for_pickup' | 'rejected'

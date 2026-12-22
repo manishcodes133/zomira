@@ -88,6 +88,26 @@ function RestaurantDetail({ restaurant }: { restaurant: Restaurant }) {
         </div>
       </Section>
 
+      <Section title="Orders">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <p className="text-sm text-muted">Accept and prepare incoming orders, and see how the restaurant is doing.</p>
+          <div className="flex gap-2">
+            <Link
+              to={`/partner/restaurants/${restaurant.id}/orders`}
+              className="rounded-lg border border-primary px-4 py-2 text-sm font-semibold text-primary-dark hover:bg-primary/5"
+            >
+              Live orders
+            </Link>
+            <Link
+              to={`/partner/restaurants/${restaurant.id}/dashboard`}
+              className="rounded-lg border border-secondary/20 px-4 py-2 text-sm font-semibold hover:bg-background"
+            >
+              Dashboard
+            </Link>
+          </div>
+        </div>
+      </Section>
+
       {canSubmit && (
         <Section title="Submit for review">
           <p className="text-sm text-muted">

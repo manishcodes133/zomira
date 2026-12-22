@@ -47,6 +47,7 @@ class Order(UUIDPrimaryKeyMixin, TimestampMixin, Base):
             f"payment_status IN ({_in([s.value for s in PaymentStatus])})", name="payment_status_valid"
         ),
         CheckConstraint("subtotal >= 0 AND total >= 0", name="amounts_non_negative"),
+        CheckConstraint("prep_delay_minutes BETWEEN 0 AND 120", name="prep_delay_range"),
         UniqueConstraint("user_id", "client_request_id", name="client_request_once"),
         Index("ix_orders_status_pending_expiry", "status", "pending_expires_at"),
     )
@@ -67,6 +68,8 @@ class Order(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     # True once the reserved dishes and coupon redemption have been released. Guards against releasing twice.
     stock_released: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     cancellation_reason: Mapped[str | None] = mapped_column(String(200))
+    # Minutes the restaurant has added to the preparation time, cumulative. Shown to the customer.
+    prep_delay_minutes: Mapped[int] = mapped_column(SmallInteger, default=0, server_default=text("0"))
 
     recipient_name: Mapped[str] = mapped_column(String(120))
     phone: Mapped[str] = mapped_column(String(20))
