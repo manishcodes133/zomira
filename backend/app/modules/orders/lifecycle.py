@@ -18,6 +18,7 @@ from app.modules.orders.constants import (
 from app.modules.orders.errors import OrderTransitionError
 from app.modules.orders.models import Order
 from app.modules.orders.repository import history_row, release_coupon, restock
+from app.modules.notifications.service import record_order_change
 from app.modules.orders.state_machine import InvalidTransitionError, check_transition
 
 
@@ -39,6 +40,17 @@ async def transition(
 
     order.status = target.value
     session.add(history_row(order, current.value, target.value, actor.value, actor_user_id, note, now))
+    await record_order_change(
+        session,
+        order_id=order.id,
+        order_number=order.order_number,
+        customer_id=order.user_id,
+        restaurant_id=order.restaurant_id,
+        restaurant_name=order.restaurant_name,
+        status=target.value,
+        item_count=len(order.items),
+        now=now,
+    )
     if target == OrderStatus.PLACED and order.placed_at is None:
         order.placed_at = now
     if target == OrderStatus.PLACED:

@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ErrorBoundary } from '@/components/feedback/ErrorBoundary'
+import { RealtimeProvider } from '@/features/realtime/RealtimeProvider'
 
 interface AppProvidersProps {
   children: ReactNode
@@ -22,7 +23,9 @@ export function AppProviders({ children }: AppProvidersProps) {
 
   return (
     <ErrorBoundary>
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      <QueryClientProvider client={queryClient}>
+        <RealtimeProvider>{children}</RealtimeProvider>
+      </QueryClientProvider>
     </ErrorBoundary>
   )
 }

@@ -817,6 +817,32 @@ All require `admin:delivery_partners:review`.
 - `POST /api/admin/delivery-partners/{id}/reject`: `{ "reason" }` (3–500 characters). `pending_review` to `rejected`.
 - `POST /api/admin/delivery-partners/{id}/suspend`: `{ "reason" }`. `approved` to `suspended`. Revokes `delivery_partner`.
 
+## Notifications
+
+Any signed-in user, with `profile:read`. Each user sees only their own.
+
+- `GET /api/notifications?limit=`: newest first, with `unread_count`. Each item has `id`, `kind`, `title`, `body`, `data` (for example `order_id`), `created_at` and `read_at`.
+- `POST /api/notifications/{id}/read`: marks one as read. Repeating it keeps the first read time. `404` for someone else's notification.
+- `POST /api/notifications/read-all`: returns `{ "updated": n }`.
+
+Kinds: `order.placed`, `order.confirmed`, `order.preparing`, `order.ready_for_pickup`, `order.picked_up`, `order.out_for_delivery`, `order.delivered`, `order.rejected`, `order.cancelled`, `order.refunded` (customers); `restaurant.order_placed` (restaurant owner and staff); `delivery.offer`, `delivery.approved`, `delivery.rejected`, `delivery.suspended` (delivery partners).
+
+Notifications marked for email are also sent by email (see the worker in [ARCHITECTURE.md](ARCHITECTURE.md)): order delivered, rejected, cancelled and refunded, and delivery application decisions.
+
+## Real-time (WebSocket)
+
+`GET /api/ws` upgrades to a WebSocket. It needs the signed-in session cookie. A connection from an origin that is not in `CORS_ORIGINS` is refused with close code 1008. Every connection receives its own `user` events (notifications, offers) without subscribing.
+
+Client messages (JSON):
+
+- `{ "action": "subscribe", "topic": "order:<id>" }`: the customer who placed the order. Receives `order.status`, `delivery.status` and `delivery.location` (the partner's location while they carry the order).
+- `{ "action": "subscribe", "topic": "restaurant:<id>" }`: owner and staff of the restaurant. Receives `order.status` and `order.placed`-style updates for that restaurant. Platform administrators are refused.
+- `{ "action": "unsubscribe", "topic": "..." }`, `{ "action": "ping" }`.
+
+Server messages: `{ "type", "topic", "data", "at" }`. Types: `connected`, `subscribed`, `unsubscribed`, `pong`, `ping` (every 25 seconds), `error` (`data.code`: `forbidden`, `invalid_json`, `invalid_message`, `unknown_action`, `too_many_topics`), `notification`, `order.status`, `delivery.status`, `delivery.location`, and `resync`.
+
+Events are advisory. Anything that matters is also stored, so after a reconnect or a `resync` the client refetches. Events are published only after the change commits. A socket is closed if it cannot keep up; the client reconnects and refetches.
+
 ## Platform review
 
 All routes require `admin:restaurants:review`.

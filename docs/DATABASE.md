@@ -55,6 +55,8 @@ Prices are not stored in the cart. Money is `NUMERIC(10, 2)`, and every amount i
 
 **delivery_locations**: location pings from a partner, with `recorded_at`. Indexed by partner and time.
 
+**notifications**: one row per message for one user, kept so it can be read later. `kind`, `title`, `body`, and `data` (JSON with ids for linking). `read_at` is set when read. Email: `email_requested` (set for the messages that should also be emailed), `email_sent_at`, and `email_attempts` (at most 5). A partial index covers messages waiting for email.
+
 **favourites**: one row per customer and saved restaurant. The primary key is `(user_id, restaurant_id)`, so saving twice cannot create a duplicate. Both foreign keys cascade on delete. There is an index on `restaurant_id`. Discovery does not add extra columns here: visibility and open state come from the restaurant itself.
 
 ### Menu tables (revision `3f3b13d27540`)
@@ -194,7 +196,7 @@ From [masterprompt.md](masterprompt.md) §7. Each table is introduced in the pha
 | Orders | ~~carts, cart_items~~, ~~orders, order_items, order_status_history~~ | carts 06 done; orders 07 done |
 | Payments | ~~payments, payment_webhook_events, refunds~~ | 07 done |
 | Delivery | ~~delivery_partners, deliveries, delivery_offers, delivery_status_history, delivery_locations~~ | 09 done |
-| Engagement | ~~coupons~~, coupon_redemptions, ~~favourites~~, reviews, notifications | coupons and favourites 06 done; usage is counted on `coupons` in 07, so `coupon_redemptions` is not needed yet; reviews and notifications 11 |
+| Engagement | ~~coupons~~, coupon_redemptions, ~~favourites~~, reviews, ~~notifications~~ | coupons and favourites 06 done; usage is counted on `coupons` in 07, so `coupon_redemptions` is not needed yet; notifications 10 done; reviews 11 |
 | Administration | platform_settings, restaurant_commissions, audit_logs | 11 |
 
 ## Common commands

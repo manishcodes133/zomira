@@ -11,7 +11,9 @@ Browser ──► Frontend (Vite dev server / Nginx in production)
            Backend (FastAPI, uvicorn)
               │
               ├── PostgreSQL 17  (SQLAlchemy 2.0 async, psycopg 3)
-              └── Redis 7        (reserved: cache, Pub/Sub, Celery broker from Phase 10)
+              └── Redis 7        (Pub/Sub for real-time events; REALTIME_BACKEND=redis)
+
+Worker process (python -m app.worker) runs background jobs: closing unpaid orders, moving stale delivery offers, and sending emails.
 ```
 
 The frontend calls `/api` on its own origin. In development, Vite proxies `/api` to the backend. In production, Nginx will do the same. This keeps cookies same-origin, which suits the HttpOnly cookie session planned for Phase 02.

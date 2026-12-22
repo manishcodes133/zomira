@@ -28,9 +28,18 @@ The complete functional specification is [masterprompt.md](masterprompt.md) (sec
 | 07 | Orders and payments: order creation from the cart, order state machine and history, Razorpay (orders, verification, webhooks, refunds), cash on delivery, restaurant accept and reject | **Complete** (see limitations below) |
 | 08 | Restaurant dashboard: live order queue with accept, reject, preparation steps and delay notes; menu administration (Phase 04); analytics summary | **Complete** (see limitations below) |
 | 09 | Delivery management: partner applications and admin approval, online/offline availability, location sharing, rule-based offers with timeouts and declines, pickup, delivery, cash on delivery collection, delivery history | **Complete** (see limitations below) |
-| 10 | Real-time and notifications | Not started |
+| 10 | Real-time and notifications: authenticated WebSocket for order status, restaurant orders, delivery offers and live partner location; stored notifications; background worker for expiry, offers and email; Redis pub/sub for several processes | **Complete** (see limitations below) |
 | 11 | Super admin | Not started |
 | 12 | Production readiness | Not started |
+
+## Known limits after Phase 10
+
+- Live tracking shows that the partner shared their location and when. It does not draw a map. Maps need a provider choice and a key, and the location is not stored for customers.
+- Push notifications to phones are not implemented. Only the browser (socket and notification list) and email are.
+- Email is sent only for the messages marked for it. There is no unsubscribe or preference page, and no templates beyond the notification text.
+- The Redis bus is implemented, but this repository's tests run on the in-process bus. Run the Redis path once against a real Redis (`REALTIME_BACKEND=redis`) before relying on it with several processes.
+- Each socket holds one subscription per topic on the Redis bus. Many connections need the Redis connection limits raised and load-tested.
+- The worker runs jobs every `WORKER_INTERVAL_SECONDS`. Offers are checked on that schedule as well as when partners call the API, so an offer can run up to one interval past its deadline.
 
 ## Known limits after Phase 09
 

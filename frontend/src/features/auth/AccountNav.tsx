@@ -1,6 +1,7 @@
 import { Link, useNavigate } from 'react-router'
 import { useCurrentUser, useLogout } from '@/features/auth/useAuth'
 import { useCart } from '@/features/cart/useCart'
+import { useNotifications } from '@/features/notifications/useNotifications'
 
 /** Header actions: sign-in links for visitors, account link and sign-out for signed-in users. */
 export function AccountNav() {
@@ -8,6 +9,7 @@ export function AccountNav() {
   const { data: user, isPending } = useCurrentUser()
   const logout = useLogout()
   const cart = useCart(Boolean(user))
+  const notifications = useNotifications(Boolean(user))
 
   if (isPending) return <div className="h-9 w-40 animate-pulse rounded-lg bg-secondary/5" aria-hidden="true" />
 
@@ -30,6 +32,7 @@ export function AccountNav() {
   }
 
   const itemCount = cart.data?.item_count ?? 0
+  const unread = notifications.data?.unread_count ?? 0
 
   return (
     <div className="flex items-center gap-2 text-sm font-semibold">
@@ -43,6 +46,14 @@ export function AccountNav() {
       </Link>
       <Link to="/orders" className="rounded-lg px-3 py-2 hover:bg-background">
         Orders
+      </Link>
+      <Link to="/notifications" className="flex items-center gap-1.5 rounded-lg px-3 py-2 hover:bg-background">
+        Updates
+        {unread > 0 && (
+          <span aria-label={`${unread} unread notifications`} className="rounded-full bg-primary px-2 py-0.5 text-xs text-white">
+            {unread}
+          </span>
+        )}
       </Link>
       <Link to="/account" className="rounded-lg px-3 py-2 hover:bg-background">
         Account

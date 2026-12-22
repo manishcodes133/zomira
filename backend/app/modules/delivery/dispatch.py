@@ -19,7 +19,10 @@ from app.modules.delivery.constants import DeliveryActor, DeliveryStatus, OfferS
 from app.modules.delivery.models import Delivery, DeliveryOffer
 from app.modules.delivery.repository import DeliveryRepository, status_row
 from app.modules.orders.constants import PaymentMethod
+from app.modules.notifications.service import notify
 from app.modules.orders.models import Order
+from app.realtime.outbox import queue_event
+from app.realtime.topics import order_channel
 
 CANDIDATES_PER_OFFER = 50
 SWEEP_LIMIT = 20
@@ -79,18 +82,31 @@ async def offer_next(session: AsyncSession, delivery: Delivery, now: datetime) -
         return
 
     distance = distances[chosen.partner_id]
+    chosen_partner = next(partner for partner in partners if partner.id == chosen.partner_id)
+    offer_distance = Decimal(str(round(distance, 2))) if distance is not None else None
     session.add(
         DeliveryOffer(
+            id=uuid.uuid4(),
             delivery_id=delivery.id,
             partner_id=chosen.partner_id,
             status=OfferStatus.OFFERED.value,
-            distance_km=Decimal(str(round(distance, 2))) if distance is not None else None,
+            distance_km=offer_distance,
             offered_at=now,
             expires_at=now + timedelta(seconds=settings.delivery_offer_timeout_seconds),
         )
     )
     delivery.offer_count += 1
     await set_status(session, delivery, DeliveryStatus.OFFERED, now, note="Offered to a delivery partner.")
+    notify(
+        session,
+        user_id=chosen_partner.user_id,
+        kind="delivery.offer",
+        title="New delivery offer",
+        body=f"{restaurant.name if restaurant else 'A restaurant'} is ready for pickup."
+        + (f" About {offer_distance} km away." if offer_distance is not None else ""),
+        now=now,
+        data={"delivery_id": str(delivery.id)},
+    )
 
 
 async def sweep_expired_offers(session: AsyncSession, now: datetime) -> None:
@@ -132,6 +148,13 @@ async def set_status(
 ) -> None:
     session.add(status_row(delivery.id, delivery.status, target.value, actor.value, user_id, note, now))
     delivery.status = target.value
+    queue_event(
+        session,
+        order_channel(delivery.order_id),
+        "delivery.status",
+        {"order_id": str(delivery.order_id), "delivery_id": str(delivery.id), "status": target.value},
+        now,
+    )
 
 
 def _point(latitude: Decimal | None, longitude: Decimal | None) -> tuple[float, float] | None:

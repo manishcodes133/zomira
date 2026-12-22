@@ -16,6 +16,7 @@ from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.realtime.outbox import commit_and_publish
 from app.core.config import get_settings
 from app.core.exceptions import NotFoundError, ServiceUnavailableError
 from app.integrations.payments import registry
@@ -103,10 +104,10 @@ class PaymentService:
             raise OrderTransitionError("This order is not waiting for payment.")
         if order.pending_expires_at is not None and order.pending_expires_at <= now:
             await expire_unpaid(self._session, order, now=now)
-            await self._session.commit()
+            await commit_and_publish(self._session)
             raise PaymentWindowClosedError()
         payload = await self.open_attempt(order, now)
-        await self._session.commit()
+        await commit_and_publish(self._session)
         return payload
 
     # ----- Verifying the checkout result -------------------------------------------------------------------------
@@ -129,7 +130,7 @@ class PaymentService:
 
         payment = await _confirmed_payment(provider, body.razorpay_payment_id, attempt, order)
         await self._mark_paid(order, attempt, payment, now, actor=Actor.PAYMENT, note="Payment verified.")
-        await self._session.commit()
+        await commit_and_publish(self._session)
         return order
 
     # ----- Webhooks ----------------------------------------------------------------------------------------------
@@ -184,7 +185,7 @@ class PaymentService:
         await self._session.execute(
             update(PaymentWebhookEvent).where(PaymentWebhookEvent.event_id == event_id).values(processed_at=now)
         )
-        await self._session.commit()
+        await commit_and_publish(self._session)
 
     async def _webhook_payment_captured(self, entity: dict[str, Any], now: datetime) -> None:
         provider_order_id = entity.get("order_id")

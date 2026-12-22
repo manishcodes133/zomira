@@ -15,6 +15,7 @@ from app.modules.favourites.router import router as favourites_router
 from app.modules.catalog.router import public_router as catalog_router
 from app.modules.inventory.router import router as inventory_router
 from app.modules.menus.options_router import router as menu_options_router
+from app.modules.notifications.router import router as notifications_router
 from app.modules.menus.router import router as menu_router
 from app.modules.orders.restaurant_router import router as restaurant_orders_router
 from app.modules.orders.router import router as orders_router
@@ -49,3 +50,4 @@ api_router.include_router(restaurant_orders_router)
 api_router.include_router(payments_webhook_router)
 api_router.include_router(delivery_router)
 api_router.include_router(delivery_admin_router)
+api_router.include_router(notifications_router)

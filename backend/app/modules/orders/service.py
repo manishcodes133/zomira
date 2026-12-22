@@ -16,6 +16,8 @@ from app.modules.checkout.pricing import PricedCheckout, price_checkout
 from app.modules.cart.schemas import issue_out
 from app.modules.coupons.models import Coupon
 from app.modules.delivery.dispatch import open_for_order
+from app.modules.notifications.service import record_order_change
+from app.realtime.outbox import commit_and_publish
 from app.modules.orders.constants import (
     Actor,
     OrderStatus,
@@ -125,8 +127,20 @@ class OrderService:
                     status=PaymentAttemptStatus.COD_PENDING.value,
                 )
             )
+        if not online:
+            await record_order_change(
+                self._session,
+                order_id=order.id,
+                order_number=order.order_number,
+                customer_id=user.id,
+                restaurant_id=order.restaurant_id,
+                restaurant_name=order.restaurant_name,
+                status=OrderStatus.PLACED.value,
+                item_count=len(priced.evaluation.lines),
+                now=now,
+            )
         await self._session.execute(delete(Cart).where(Cart.id == cart.id))
-        await self._session.commit()
+        await commit_and_publish(self._session)
 
         saved = await self._orders.get_for_user(user.id, order.id)
         assert saved is not None  # just committed by this request
@@ -134,12 +148,12 @@ class OrderService:
 
     async def list_for_user(self, user: User, limit: int, now: datetime) -> list[OrderSummaryOut]:
         await self._expire_due(now, user_id=user.id)
-        await self._session.commit()
+        await commit_and_publish(self._session)
         return [summary_out(order) for order in await self._orders.list_for_user(user.id, limit)]
 
     async def get_for_user(self, user: User, order_id: uuid.UUID, now: datetime) -> OrderOut:
         await self._expire_due(now, user_id=user.id)
-        await self._session.commit()
+        await commit_and_publish(self._session)
         order = await self._orders.get_for_user(user.id, order_id)
         if order is None:
             raise NotFoundError("Order not found.")
@@ -167,7 +181,7 @@ class OrderService:
             raise OrderTransitionError("This order can no longer be cancelled.")
 
         order.cancellation_reason = reason
-        await self._session.commit()
+        await commit_and_publish(self._session)
         return await self._reload(user.id, order.id, now)
 
     async def retry_payment(self, user: User, order_id: uuid.UUID, now: datetime) -> CheckoutOut:
@@ -219,7 +233,7 @@ class OrderService:
             if body.to_status == "ready_for_pickup":
                 # The order is now waiting for a rider. Dispatch offers it, in the same transaction.
                 await open_for_order(self._session, order, now)
-        await self._session.commit()
+        await commit_and_publish(self._session)
         saved = await self._orders.get_for_restaurant(restaurant_id, order.id)
         assert saved is not None
         return order_out(saved, now)
@@ -253,7 +267,7 @@ class OrderService:
                 now,
             )
         )
-        await self._session.commit()
+        await commit_and_publish(self._session)
         return await self._reload_restaurant(restaurant_id, order.id, now)
 
     async def dashboard_summary(self, user: User, restaurant_id: uuid.UUID, days: int, now: datetime) -> RestaurantSummaryOut:

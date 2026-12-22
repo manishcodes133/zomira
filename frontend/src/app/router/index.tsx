@@ -23,6 +23,7 @@ const OrdersPage = lazy(() => import('@/features/orders/OrdersPage'))
 const RestaurantOrdersPage = lazy(() => import('@/features/partner/orders/RestaurantOrdersPage'))
 const RestaurantDashboardPage = lazy(() => import('@/features/partner/orders/RestaurantDashboardPage'))
 const DeliveryPage = lazy(() => import('@/features/partner/delivery/DeliveryPage'))
+const NotificationsPage = lazy(() => import('@/features/notifications/NotificationsPage'))
 const OrderDetailPage = lazy(() => import('@/features/orders/OrderDetailPage'))
 
 function PageFallback() {
@@ -64,6 +65,7 @@ const router = createBrowserRouter([
           { path: 'checkout', element: withSuspense(<CheckoutPage />) },
           { path: 'orders', element: withSuspense(<OrdersPage />) },
           { path: 'orders/:id', element: withSuspense(<OrderDetailPage />) },
+          { path: 'notifications', element: withSuspense(<NotificationsPage />) },
         ],
       },
       {

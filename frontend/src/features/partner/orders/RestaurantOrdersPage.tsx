@@ -1,4 +1,5 @@
 import { Link, useParams } from 'react-router'
+import { useRealtimeTopic } from '@/features/realtime/useRealtimeTopic'
 import { getErrorMessage } from '@/services/apiClient'
 import { OrderCard } from '@/features/partner/orders/components/OrderCard'
 import { useOrderAction, useRestaurantQueue } from '@/features/partner/orders/useRestaurantOrders'
@@ -14,6 +15,8 @@ const COLUMNS: { title: string; statuses: string[] }[] = [
 export default function RestaurantOrdersPage() {
   const { id = '' } = useParams()
   const queue = useRestaurantQueue(id)
+  // New and changed orders arrive over the socket; the queue refreshes itself when they do.
+  useRealtimeTopic(id ? `restaurant:${id}` : undefined)
   const actions = useOrderAction(id)
 
   const act = (order: OrderDetail, to: RestaurantOrderTarget, reason?: string) =>

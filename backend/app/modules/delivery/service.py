@@ -37,11 +37,14 @@ from app.modules.delivery.schemas import (
     StatsOut,
 )
 from app.modules.delivery.views import delivery_out, partner_out, partner_review_out
+from app.modules.notifications.service import notify
 from app.modules.orders.constants import Actor, OrderStatus, PaymentAttemptStatus, PaymentMethod, PaymentStatus
 from app.modules.orders.lifecycle import transition
 from app.modules.orders.repository import OrderRepository
 from app.modules.users.models import User
 from app.modules.users.roles import grant_role, revoke_role
+from app.realtime.outbox import commit_and_publish, queue_event
+from app.realtime.topics import order_channel
 from app.shared.clock import RESTAURANT_TIMEZONE
 
 LIST_LIMIT = 50
@@ -69,7 +72,7 @@ class DeliveryService:
             city=body.city.strip(),
         )
         self._session.add(partner)
-        await self._session.commit()
+        await commit_and_publish(self._session)
         return partner_out(partner)
 
     async def my_profile(self, user: User) -> PartnerOut:
@@ -81,7 +84,7 @@ class DeliveryService:
         partner.availability = Availability.ONLINE.value if body.online else Availability.OFFLINE.value
         if body.online:
             await offer_waiting_deliveries(self._session, now)
-        await self._session.commit()
+        await commit_and_publish(self._session)
         return partner_out(partner)
 
     async def update_location(self, user: User, body: LocationIn, now: datetime) -> PartnerOut:
@@ -90,7 +93,16 @@ class DeliveryService:
         partner.last_latitude = round(Decimal(str(body.latitude)), 6)
         partner.last_longitude = round(Decimal(str(body.longitude)), 6)
         partner.last_location_at = now
-        await self._session.commit()
+        # Live tracking: only the customers of orders this partner is carrying hear the location.
+        for order_id in await self._repo.active_order_ids(partner.id):
+            queue_event(
+                self._session,
+                order_channel(order_id),
+                "delivery.location",
+                {"latitude": body.latitude, "longitude": body.longitude, "order_id": str(order_id)},
+                now,
+            )
+        await commit_and_publish(self._session)
         return partner_out(partner)
 
     # Offers
@@ -99,7 +111,7 @@ class DeliveryService:
         partner = await self._require_approved(user)
         await sweep_expired_offers(self._session, now)
         rows = await self._repo.pending_offers_for_partner(partner.id, now)
-        await self._session.commit()
+        await commit_and_publish(self._session)
         return [
             OfferOut(
                 id=offer.id,
@@ -139,7 +151,7 @@ class DeliveryService:
         await set_status(
             self._session, delivery, DeliveryStatus.ASSIGNED, now, actor=DeliveryActor.PARTNER, user_id=user.id, note="Accepted by a partner."
         )
-        await self._session.commit()
+        await commit_and_publish(self._session)
         return await self._detail(delivery.id, for_partner=True)
 
     async def decline_offer(self, user: User, offer_id: uuid.UUID, now: datetime) -> None:
@@ -157,7 +169,7 @@ class DeliveryService:
             self._session, delivery, DeliveryStatus.SEARCHING, now, actor=DeliveryActor.PARTNER, user_id=user.id, note="Declined by a partner."
         )
         await offer_next(self._session, delivery, now)
-        await self._session.commit()
+        await commit_and_publish(self._session)
 
     # Deliveries
 
@@ -210,7 +222,7 @@ class DeliveryService:
             actor=DeliveryActor.PARTNER, user_id=user.id, note=reason or "Given back by the partner.",
         )
         await offer_next(self._session, delivery, now)
-        await self._session.commit()
+        await commit_and_publish(self._session)
         return await self._detail(delivery_id, for_partner=True)
 
     async def stats(self, user: User, now: datetime) -> StatsOut:
@@ -270,7 +282,7 @@ class DeliveryService:
                 for attempt in order.payments:
                     if attempt.status == PaymentAttemptStatus.COD_PENDING.value:
                         attempt.status = PaymentAttemptStatus.PAID.value
-        await self._session.commit()
+        await commit_and_publish(self._session)
         return await self._detail(delivery_id, for_partner=True)
 
     async def _detail(self, delivery_id: uuid.UUID, *, for_partner: bool, partner_id: uuid.UUID | None = None) -> DeliveryOut:
@@ -322,7 +334,9 @@ class AdminDeliveryService:
         partner.reviewed_at = now
         partner.reviewed_by_user_id = admin.id
         await grant_role(self._session, user.id, RoleName.DELIVERY_PARTNER)
-        await self._session.commit()
+        notify(self._session, user_id=user.id, kind="delivery.approved", title="Application approved",
+               body="You can now go online and receive delivery offers.", now=now, email=True)
+        await commit_and_publish(self._session)
         return partner_review_out(partner, user)
 
     async def reject(self, partner_id: uuid.UUID, admin: User, reason: str, now: datetime) -> PartnerReviewOut:
@@ -334,7 +348,9 @@ class AdminDeliveryService:
         partner.review_note = reason
         partner.reviewed_at = now
         partner.reviewed_by_user_id = admin.id
-        await self._session.commit()
+        notify(self._session, user_id=user.id, kind="delivery.rejected", title="Application not approved",
+               body=f"Your application was not approved. Reason: {reason}", now=now, email=True)
+        await commit_and_publish(self._session)
         return partner_review_out(partner, user)
 
     async def suspend(self, partner_id: uuid.UUID, admin: User, reason: str, now: datetime) -> PartnerReviewOut:
@@ -347,7 +363,9 @@ class AdminDeliveryService:
         partner.reviewed_at = now
         partner.reviewed_by_user_id = admin.id
         await revoke_role(self._session, user.id, RoleName.DELIVERY_PARTNER)
-        await self._session.commit()
+        notify(self._session, user_id=user.id, kind="delivery.suspended", title="Account suspended",
+               body=f"Your delivery account has been suspended. Reason: {reason}", now=now, email=True)
+        await commit_and_publish(self._session)
         return partner_review_out(partner, user)
 
     async def _load(self, partner_id: uuid.UUID) -> tuple[DeliveryPartner, User]:

@@ -22,7 +22,20 @@ class Settings(BaseSettings):
     database_pool_size: int = Field(default=5, ge=1, le=50)
     database_max_overflow: int = Field(default=10, ge=0, le=100)
 
+    # Real-time fan-out. "memory" serves one process (development, tests). "redis" is required when more than one
+    # API process or worker runs, so an event published in one process reaches sockets held by another.
+    realtime_backend: Literal["memory", "redis"] = "memory"
     redis_url: str = "redis://localhost:6379/0"
+    # Seconds between background job runs (expiry, offer sweep, email delivery).
+    worker_interval_seconds: int = Field(default=15, ge=5, le=3600)
+
+    # Email. "log" writes messages to the application log instead of sending them (development).
+    email_backend: Literal["log", "smtp"] = "log"
+    email_from: str = "ZOMIRA <no-reply@zomira.local>"
+    smtp_host: str | None = None
+    smtp_port: int = Field(default=587, ge=1, le=65535)
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
 
     # Signs access tokens (HS256). Required, no default: generate with `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
     jwt_secret_key: str = Field(..., min_length=32)
@@ -78,6 +91,14 @@ class Settings(BaseSettings):
     delivery_search_radius_km: float = Field(default=10.0, gt=0, le=50)
     # "haversine" is the development fallback: straight-line distance, not road distance. See app/integrations/maps.
     distance_provider: Literal["haversine"] = "haversine"
+
+    @model_validator(mode="after")
+    def _check_email(self) -> "Settings":
+        if self.email_backend == "smtp" and not self.smtp_host:
+            raise ValueError("SMTP_HOST is required when EMAIL_BACKEND=smtp.")
+        if self.realtime_backend == "redis" and not self.redis_url:
+            raise ValueError("REDIS_URL is required when REALTIME_BACKEND=redis.")
+        return self
 
     @model_validator(mode="after")
     def _check_s3(self) -> "Settings":

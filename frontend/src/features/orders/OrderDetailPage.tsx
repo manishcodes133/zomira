@@ -5,6 +5,7 @@ import { OrderStatusBadge } from '@/features/orders/components/OrderStatus'
 import { PROGRESS, statusLabel } from '@/features/orders/status'
 import { useCancelOrder, useOrder, useStartPaymentAttempt, useVerifyPayment } from '@/features/orders/useOrders'
 import { FoodTypeMarker } from '@/features/discovery/components/FoodTypeMarker'
+import { useRealtimeTopic } from '@/features/realtime/useRealtimeTopic'
 import { getErrorMessage } from '@/services/apiClient'
 import type { OrderDetail } from '@/types/orders'
 import { formatRupees } from '@/utils/money'
@@ -45,6 +46,11 @@ function OrderView({ order }: { order: OrderDetail }) {
   const cancel = useCancelOrder()
   const [paymentError, setPaymentError] = useState<string | null>(null)
   const [confirmingCancel, setConfirmingCancel] = useState(false)
+  const [locationSharedAt, setLocationSharedAt] = useState<string | null>(null)
+  // Live tracking: the partner's location pings arrive while this order is with them.
+  useRealtimeTopic(`order:${order.id}`, (event) => {
+    if (event.type === 'delivery.location') setLocationSharedAt(event.at ?? new Date().toISOString())
+  })
   const [cancelError, setCancelError] = useState<string | null>(null)
 
   const payNow = async () => {
@@ -94,6 +100,15 @@ function OrderView({ order }: { order: OrderDetail }) {
           <OrderStatusBadge status={order.status} />
         </div>
       </header>
+
+      {order.status === 'out_for_delivery' && (
+        <p role="status" className="rounded-card border border-primary/30 bg-primary/5 p-4 text-sm">
+          Your order is on its way.
+          {locationSharedAt
+            ? ` Your delivery partner last shared their location at ${new Date(locationSharedAt).toLocaleTimeString('en-IN', { timeStyle: 'short' })}.`
+            : ' Live location appears here once your partner shares it.'}
+        </p>
+      )}
 
       {order.status === 'pending_payment' && (
         <div role="status" className="flex flex-col gap-3 rounded-card border border-warning/40 bg-warning/10 p-5">

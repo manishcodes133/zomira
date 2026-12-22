@@ -203,6 +203,14 @@ class DeliveryRepository:
         )
         return delivered.scalar_one(), today.scalar_one(), cod.scalar_one()
 
+    async def active_order_ids(self, partner_id: uuid.UUID) -> list[uuid.UUID]:
+        result = await self._session.execute(
+            select(Delivery.order_id).where(
+                Delivery.partner_id == partner_id, Delivery.status.in_(ACTIVE_DELIVERY_STATUSES)
+            )
+        )
+        return list(result.scalars().all())
+
     async def add_location(self, partner: DeliveryPartner, latitude: float, longitude: float, now: datetime) -> None:
         self._session.add(
             DeliveryLocation(partner_id=partner.id, latitude=latitude, longitude=longitude, recorded_at=now)
