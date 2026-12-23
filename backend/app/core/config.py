@@ -60,6 +60,8 @@ class Settings(BaseSettings):
     # Browser-facing base URL for stored objects. The key is appended, e.g. https://cdn.example.com/menu/...
     media_public_base_url: str = "/api/media"
 
+    # "json" writes one JSON object per line with the request id, for log collectors. "text" is for local reading.
+    log_format: Literal["text", "json"] = "text"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 
     # Checkout pricing. These are placeholders until finance confirms the rates (see docs/PRD.md).
@@ -98,6 +100,30 @@ class Settings(BaseSettings):
             raise ValueError("SMTP_HOST is required when EMAIL_BACKEND=smtp.")
         if self.realtime_backend == "redis" and not self.redis_url:
             raise ValueError("REDIS_URL is required when REALTIME_BACKEND=redis.")
+        return self
+
+    @model_validator(mode="after")
+    def _check_production(self) -> "Settings":
+        """Production refuses settings that are only safe for development. The app does not start with them."""
+        if self.app_env != "production":
+            return self
+        problems: list[str] = []
+        if not self.auth_cookie_secure:
+            problems.append("AUTH_COOKIE_SECURE must be true.")
+        if "change-me" in self.jwt_secret_key:
+            problems.append("JWT_SECRET_KEY is still a placeholder value.")
+        if any(origin.startswith("http://") or "localhost" in origin for origin in self.cors_origins):
+            problems.append("CORS_ORIGINS must list only public https origins.")
+        if self.realtime_backend != "redis":
+            problems.append("REALTIME_BACKEND must be redis (several processes run in production).")
+        if self.email_backend != "smtp":
+            problems.append("EMAIL_BACKEND must be smtp.")
+        if self.storage_backend != "s3":
+            problems.append("STORAGE_BACKEND must be s3.")
+        if self.log_format != "json":
+            problems.append("LOG_FORMAT must be json.")
+        if problems:
+            raise ValueError("Invalid production configuration: " + " ".join(problems))
         return self
 
     @model_validator(mode="after")

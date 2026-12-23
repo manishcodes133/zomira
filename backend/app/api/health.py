@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.core.database import get_db_session
 
 router = APIRouter(prefix="/health", tags=["health"])
@@ -19,6 +20,8 @@ class LivenessResponse(BaseModel):
 
 class ReadinessChecks(BaseModel):
     database: Literal["ok", "error"]
+    # Present only when Redis is the realtime backend, so single-process development output is unchanged.
+    redis: Literal["ok", "error"] | None = None
 
 
 class ReadinessResponse(BaseModel):
@@ -47,9 +50,32 @@ async def readiness(session: AsyncSession = Depends(get_db_session)) -> JSONResp
         logger.exception("Readiness check: database is unreachable")
         database_status = "error"
 
-    overall: Literal["ok", "degraded"] = "ok" if database_status == "ok" else "degraded"
-    payload = ReadinessResponse(status=overall, checks=ReadinessChecks(database=database_status))
-    return JSONResponse(
-        status_code=200 if overall == "ok" else 503,
-        content=payload.model_dump(),
+    redis_status: Literal["ok", "error"] | None = None
+    settings = get_settings()
+    if settings.realtime_backend == "redis":
+        redis_status = await _check_redis(settings.redis_url)
+
+    healthy = database_status == "ok" and redis_status in (None, "ok")
+    payload = ReadinessResponse(
+        status="ok" if healthy else "degraded",
+        checks=ReadinessChecks(database=database_status, redis=redis_status),
     )
+    return JSONResponse(
+        status_code=200 if healthy else 503,
+        content=payload.model_dump(exclude_none=True),
+    )
+
+
+async def _check_redis(url: str) -> Literal["ok", "error"]:
+    """Pings Redis with short timeouts so a hung Redis fails the probe quickly instead of stalling it."""
+    import redis.asyncio as redis
+
+    client = redis.from_url(url, socket_connect_timeout=2, socket_timeout=2)
+    try:
+        await client.ping()
+        return "ok"
+    except Exception:
+        logger.exception("Readiness check: Redis is unreachable")
+        return "error"
+    finally:
+        await client.aclose()

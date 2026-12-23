@@ -11,6 +11,7 @@ from app.core.config import get_settings
 from app.core.database import dispose_engine
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import configure_logging
+from app.core.middleware import RequestContextMiddleware
 
 
 @asynccontextmanager
@@ -42,6 +43,9 @@ def create_app() -> FastAPI:
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Content-Type", "Authorization", "X-CSRF-Token"],
     )
+
+    # Added last so it is the outermost middleware: every response, CORS preflights included, gets the headers.
+    app.add_middleware(RequestContextMiddleware, hsts=settings.app_env == "production")
 
     register_exception_handlers(app)
     app.include_router(api_router, prefix="/api")

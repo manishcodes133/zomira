@@ -102,10 +102,13 @@ Liveness probe. Does not touch external services.
 
 ### `GET /api/health/ready`
 
-Readiness probe. Verifies that PostgreSQL answers `SELECT 1`.
+Readiness probe. Verifies that PostgreSQL answers `SELECT 1`. When `REALTIME_BACKEND=redis` (required in production), it also pings Redis, and `checks.redis` appears.
 
 - `200` `{ "status": "ok", "checks": { "database": "ok" } }`
-- `503` `{ "status": "degraded", "checks": { "database": "error" } }`
+- `200` with Redis configured: `{ "status": "ok", "checks": { "database": "ok", "redis": "ok" } }`
+- `503` `{ "status": "degraded", "checks": { "database": "error" } }` (and `redis` is `error` when Redis fails)
+
+Every response carries an `X-Request-ID` header. A client may send its own id (letters, digits, `.`, `_`, `-`, up to 128 characters) to trace a request through logs. Responses also carry `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, and in production `Strict-Transport-Security`.
 
 ## Authentication
 

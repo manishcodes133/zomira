@@ -30,7 +30,15 @@ The complete functional specification is [masterprompt.md](masterprompt.md) (sec
 | 09 | Delivery management: partner applications and admin approval, online/offline availability, location sharing, rule-based offers with timeouts and declines, pickup, delivery, cash on delivery collection, delivery history | **Complete** (see limitations below) |
 | 10 | Real-time and notifications: authenticated WebSocket for order status, restaurant orders, delivery offers and live partner location; stored notifications; background worker for expiry, offers and email; Redis pub/sub for several processes | **Complete** (see limitations below) |
 | 11 | Super admin: platform dashboard with revenue and commission, restaurant approvals (Phase 03 queue), user suspension, delivery partner review, coupons, commissions, order and payment monitor, audit log | **Complete** (see limitations below) |
-| 12 | Production readiness | Not started |
+| 12 | Production readiness: production settings that refuse development values, request ids and security headers, JSON logs, Redis in the readiness probe, non-root multi-stage images, Nginx serving the app and proxying `/api` and WebSockets, production Compose file, CI, deployment runbook | **Complete in code** (see limitations below). The AWS account, domain, TLS and live credentials are set up by the operator. |
+
+## Known limits after Phase 12
+
+- Rate limiting is not implemented. Sign-in and registration can be attempted without a limit per IP or account. This was planned with Redis in [AUTHENTICATION.md](AUTHENTICATION.md) and is the most important open item.
+- Monitoring is limited to the health probes and JSON logs. There are no metrics, traces or error tracking, and no alerts. Choose a log collector and a metrics or error service before relying on the system in production.
+- The production stack was checked on one machine with placeholder values, not with real SMTP, S3 or Razorpay accounts. Email, media upload and online payment still need a test in the real environment.
+- AWS provisioning, the domain, TLS certificate and live credentials are not set up in the repository. [DEPLOYMENT.md](DEPLOYMENT.md#production) lists the steps. The stack runs on one host. Images are built on the server, not pulled from a registry.
+- CI builds the production images but does not deploy them.
 
 ## Known limits after Phase 11
 

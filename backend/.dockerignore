@@ -1,7 +1,13 @@
-.venv
-__pycache__
-*.pyc
-.pytest_cache
+# Keep secrets, local data and caches out of the build context.
 .env
 .env.*
 !.env.example
+media/
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+tests/
+Dockerfile
+.dockerignore
