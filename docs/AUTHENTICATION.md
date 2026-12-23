@@ -83,7 +83,7 @@ cd backend && python -m app.cli create-super-admin --email ops@example.com --ful
 
 ## Not yet implemented
 
-- Rate limiting by IP or route (planned for Phase 12, with Redis).
+- Sign-in is rate limited per client IP and per email address (Phase 12). Registration and the other routes are not limited yet. Counts live in Redis when `REALTIME_BACKEND=redis` and in process memory otherwise. If Redis is unreachable, requests are allowed and the failure is logged.
 - Password change, password reset by email, and email verification (planned with the SMTP integration in Phase 10).
 - Multi-factor authentication and OTP sign-in (optional SMS provider, later phase).
 - Session listing and per-device revocation.

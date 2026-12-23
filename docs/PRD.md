@@ -34,7 +34,7 @@ The complete functional specification is [masterprompt.md](masterprompt.md) (sec
 
 ## Known limits after Phase 12
 
-- Rate limiting is not implemented. Sign-in and registration can be attempted without a limit per IP or account. This was planned with Redis in [AUTHENTICATION.md](AUTHENTICATION.md) and is the most important open item.
+- Sign-in is rate limited per IP and per email. Registration and password-related routes are not limited yet. See [AUTHENTICATION.md](AUTHENTICATION.md).
 - Monitoring is limited to the health probes and JSON logs. There are no metrics, traces or error tracking, and no alerts. Choose a log collector and a metrics or error service before relying on the system in production.
 - The production stack was checked on one machine with placeholder values, not with real SMTP, S3 or Razorpay accounts. Email, media upload and online payment still need a test in the real environment.
 - AWS provisioning, the domain, TLS certificate and live credentials are not set up in the repository. [DEPLOYMENT.md](DEPLOYMENT.md#production) lists the steps. The stack runs on one host. Images are built on the server, not pulled from a registry.

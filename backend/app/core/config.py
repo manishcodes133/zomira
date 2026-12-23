@@ -64,6 +64,12 @@ class Settings(BaseSettings):
     log_format: Literal["text", "json"] = "text"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 
+    # Sign-in rate limits. Every attempt counts, successful or not. Limits apply per client IP and per email address
+    # over a fixed window. Accounts are also locked after repeated wrong passwords (see docs/AUTHENTICATION.md).
+    login_rate_window_seconds: int = Field(default=900, ge=60, le=86400)
+    login_max_attempts_per_ip: int = Field(default=30, ge=1, le=10000)
+    login_max_attempts_per_email: int = Field(default=10, ge=1, le=1000)
+
     # Checkout pricing. These are placeholders until finance confirms the rates (see docs/PRD.md).
     # The delivery fee is flat and waived when the food subtotal (before discount) reaches the threshold.
     delivery_fee: Decimal = Field(default=Decimal("40.00"), ge=0, le=500)

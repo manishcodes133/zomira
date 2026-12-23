@@ -19,6 +19,9 @@ os.environ["JWT_SECRET_KEY"] = "test-only-signing-key-0123456789-abcdefghijklmno
 @pytest.fixture
 def db_reset() -> None:
     """Empties user-related tables. Seeded roles and permissions are kept."""
+    from app.core.rate_limit import reset_rate_limits
+
+    reset_rate_limits()
     if not TEST_DATABASE_URL:
         pytest.skip("Set TEST_DATABASE_URL to run database-backed tests")
     with psycopg.connect(sync_database_url(), autocommit=True) as conn:

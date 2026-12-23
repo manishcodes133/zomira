@@ -132,6 +132,7 @@ Request: `{ "email": "...", "password": "..." }`
 
 - `200` user profile. Sets session cookies.
 - `401` `invalid_credentials`, `403` `account_suspended`, `423` `account_locked`
+- `429` `rate_limited` with a `Retry-After` header (seconds). Each attempt counts, including unknown emails. Limits are per client IP (`LOGIN_MAX_ATTEMPTS_PER_IP`, default 30) and per email (`LOGIN_MAX_ATTEMPTS_PER_EMAIL`, default 10) over `LOGIN_RATE_WINDOW_SECONDS` (default 900). With Redis, the counts are shared by all API processes.
 
 ### `POST /api/auth/refresh`
 

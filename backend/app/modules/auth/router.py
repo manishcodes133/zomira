@@ -2,7 +2,9 @@ from fastapi import APIRouter, Cookie, Request, Response, status
 
 from app.api.cookies import REFRESH_COOKIE, clear_session_cookies, set_session_cookies
 from app.api.deps import DbSession
+from app.core.config import get_settings
 from app.core.exceptions import UnauthorizedError
+from app.core.rate_limit import enforce_rate_limit
 from app.modules.auth.schemas import LoginRequest, RegisterRequest
 from app.modules.auth.service import AuthService, IssuedSession
 from app.modules.users.schemas import UserProfile
@@ -27,6 +29,14 @@ async def register(body: RegisterRequest, request: Request, session: DbSession) 
 
 @router.post("/login", response_model=UserProfile, summary="Sign in with email and password")
 async def login(body: LoginRequest, request: Request, session: DbSession) -> Response:
+    # Checked before the password, so a guessing run stops early. Unknown emails count too, so the limit does not
+    # reveal which accounts exist.
+    settings = get_settings()
+    client_ip = request.client.host if request.client else "unknown"
+    window = settings.login_rate_window_seconds
+    await enforce_rate_limit(f"login:ip:{client_ip}", settings.login_max_attempts_per_ip, window)
+    await enforce_rate_limit(f"login:email:{body.email.lower()}", settings.login_max_attempts_per_email, window)
+
     issued = await AuthService(session).login(
         email=body.email,
         password=body.password,

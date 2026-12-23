@@ -80,5 +80,6 @@ Logs are one JSON object per line, with `time`, `level`, `logger`, `message`, an
 
 - It is one host. There is no autoscaling and no multi-host scheduling. Scaling beyond one host needs a managed database, managed Redis and a container service, which is a separate decision.
 - Images are not pushed to a registry. CI builds them to check the Dockerfiles. Each deploy builds on the server.
+- Sign-in limits use the client address that Nginx records. Nginx overwrites `X-Forwarded-For` with the address it receives. Behind an AWS load balancer, every request would then appear to come from the load balancer, so all users would share one IP limit. In that case, configure Nginx's `real_ip` module to read the client address from the load balancer's header, and trust only the load balancer's subnet.
 - Nothing rotates secrets automatically, and there is no alerting. Watch the health endpoints and the JSON logs with the log collector you choose.
 - Phase 12's CI does not deploy. Deployment stays a manual step until a registry and a target are chosen.
