@@ -40,6 +40,11 @@ async def reject(
     return await AdminDeliveryService(session).reject(partner_id, admin, body.reason, now)
 
 
+@router.post("/{partner_id}/reinstate", response_model=PartnerReviewOut, summary="Reinstate a suspended partner")
+async def reinstate(partner_id: uuid.UUID, session: DbSession, admin: User = REVIEW, now: datetime = Now) -> PartnerReviewOut:
+    return await AdminDeliveryService(session).reinstate(partner_id, admin, now)
+
+
 @router.post("/{partner_id}/suspend", response_model=PartnerReviewOut, summary="Suspend an approved partner")
 async def suspend(
     partner_id: uuid.UUID, body: ReviewReasonIn, session: DbSession, admin: User = REVIEW, now: datetime = Now

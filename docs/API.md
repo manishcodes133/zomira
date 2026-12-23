@@ -644,7 +644,7 @@ Other errors: `404` if the address is not yours, `409` `cart_empty` if there is 
 
 `issues` lists everything blocking an order. `can_place_order` is `false` while any issue remains. The quote still returns `200` so the page can show the totals and the reasons together.
 
-Coupons have no API yet. They are created in the database (the admin screens arrive in Phase 11). A coupon with `usage_limit` set stops counting after that many orders; cancelled, rejected or failed orders give their use back.
+Coupons are created and changed through the admin endpoints (`/api/admin/coupons`, Phase 11). A coupon with `usage_limit` set stops counting after that many orders; cancelled, rejected or failed orders give their use back.
 
 ## Orders
 
@@ -842,6 +842,26 @@ Client messages (JSON):
 Server messages: `{ "type", "topic", "data", "at" }`. Types: `connected`, `subscribed`, `unsubscribed`, `pong`, `ping` (every 25 seconds), `error` (`data.code`: `forbidden`, `invalid_json`, `invalid_message`, `unknown_action`, `too_many_topics`), `notification`, `order.status`, `delivery.status`, `delivery.location`, and `resync`.
 
 Events are advisory. Anything that matters is also stored, so after a reconnect or a `resync` the client refetches. Events are published only after the change commits. A socket is closed if it cannot keep up; the client reconnects and refetches.
+
+## Platform administration
+
+All routes sit under `/api/admin`. Each one names the permission it needs (see [AUTHENTICATION.md](AUTHENTICATION.md)). Customers and other roles receive `403`. Suspending a user returns `409` with `cannot_suspend_self` or `cannot_suspend_admin`. Coupon codes are unique and stored in capitals (`coupon_code_taken`).
+
+| Method and path | Permission | Purpose |
+| --- | --- | --- |
+| `GET /dashboard?days=1..90` | `admin:dashboard:view` | Orders, revenue, commission, open work and daily totals. Revenue counts only settled statuses. |
+| `GET /users?q=&role=` | `admin:users:manage` | Search accounts. |
+| `POST /users/{id}/suspend` | `admin:users:manage` | Requires `reason`. Blocks sign-in and revokes refresh tokens. |
+| `POST /users/{id}/reactivate` | `admin:users:manage` | Lifts a suspension. |
+| `GET /coupons`, `POST /coupons`, `PATCH /coupons/{id}` | `admin:coupons:manage` | Create platform or restaurant coupons; pause, extend or limit them. |
+| `GET /settings`, `PUT /settings` | `admin:commissions:manage` | Default commission percent. |
+| `GET /commissions` | `admin:commissions:manage` | Each restaurant with its override and effective rate. |
+| `PUT /restaurants/{id}/commission` | `admin:commissions:manage` | Set an override, or send `{"percent": null}` to remove it. |
+| `GET /orders`, `GET /payments`, `GET /refunds` | `admin:orders:view` / `admin:payments:view` | Read-only monitoring lists. |
+| `GET /audit-logs` | `admin:audit:view` | Newest first; filter by `entity_type` or `actor_user_id`. |
+| `GET /delivery-partners`, `POST …/{id}/reinstate` | `admin:delivery_partners:review` | Partner list, and reinstatement of suspended riders. Approve, reject and suspend are documented under [Delivery](#delivery). |
+
+Every change made through these routes writes an audit entry: `user.suspend`, `user.reactivate`, `coupon.create`, `coupon.update`, `settings.default_commission`, `commission.update`, `delivery_partner.approve`, `delivery_partner.reject`, `delivery_partner.suspend` and `delivery_partner.reinstate`.
 
 ## Platform review
 

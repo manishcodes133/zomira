@@ -28,3 +28,10 @@ class PermissionCode(StrEnum):
     # Delivery partners. Approval state (pending, approved, suspended) is checked by the delivery service too.
     DELIVERY_WORK = "delivery:work"
     ADMIN_DELIVERY_PARTNERS_REVIEW = "admin:delivery_partners:review"
+    # Platform administration (Phase 11). Each area has its own code so a grant can be narrower than super admin.
+    ADMIN_DASHBOARD_VIEW = "admin:dashboard:view"
+    ADMIN_ORDERS_VIEW = "admin:orders:view"
+    ADMIN_PAYMENTS_VIEW = "admin:payments:view"
+    ADMIN_COUPONS_MANAGE = "admin:coupons:manage"
+    ADMIN_COMMISSIONS_MANAGE = "admin:commissions:manage"
+    ADMIN_AUDIT_VIEW = "admin:audit:view"

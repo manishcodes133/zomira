@@ -29,8 +29,17 @@ The complete functional specification is [masterprompt.md](masterprompt.md) (sec
 | 08 | Restaurant dashboard: live order queue with accept, reject, preparation steps and delay notes; menu administration (Phase 04); analytics summary | **Complete** (see limitations below) |
 | 09 | Delivery management: partner applications and admin approval, online/offline availability, location sharing, rule-based offers with timeouts and declines, pickup, delivery, cash on delivery collection, delivery history | **Complete** (see limitations below) |
 | 10 | Real-time and notifications: authenticated WebSocket for order status, restaurant orders, delivery offers and live partner location; stored notifications; background worker for expiry, offers and email; Redis pub/sub for several processes | **Complete** (see limitations below) |
-| 11 | Super admin | Not started |
+| 11 | Super admin: platform dashboard with revenue and commission, restaurant approvals (Phase 03 queue), user suspension, delivery partner review, coupons, commissions, order and payment monitor, audit log | **Complete** (see limitations below) |
 | 12 | Production readiness | Not started |
+
+## Known limits after Phase 11
+
+- Customer complaints are not implemented. There is no model or endpoint for them yet.
+- Refunds and payments are view-only in the admin area. Failed refunds cannot be retried and no manual refund can be issued from the admin screens.
+- The default commission is a placeholder of 0% until finance confirms the rate. Each restaurant can have its own override.
+- Dashboard figures are computed when requested. They are not cached or pre-aggregated, so very large date windows may be slow.
+- Customer management is limited to listing, suspending and reactivating accounts. Profile edits by admins are not available.
+- Suspending a user revokes their refresh tokens and blocks sign-in. Access tokens already issued stop working at the next request, because the account is re-checked on every call.
 
 ## Known limits after Phase 10
 

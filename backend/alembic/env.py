@@ -18,6 +18,7 @@ from app.modules.inventory import models as _inventory_models  # noqa: F401
 from app.modules.menus import models as _menu_models  # noqa: F401
 from app.modules.delivery import models as _delivery_models  # noqa: F401
 from app.modules.notifications import models as _notification_models  # noqa: F401
+from app.modules.platform import models as _platform_models  # noqa: F401
 from app.modules.orders import models as _order_models  # noqa: F401
 from app.modules.restaurant_staff import models as _staff_models  # noqa: F401
 from app.modules.restaurants import models as _restaurant_models  # noqa: F401

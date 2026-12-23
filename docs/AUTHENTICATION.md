@@ -51,7 +51,7 @@ Authorization is enforced on the backend. The frontend's role and permission dat
 | `customer` | `profile:read`, `profile:update` |
 | `restaurant_owner` | `profile:read`, `profile:update` (restaurant permissions added in Phase 03) |
 | `delivery_partner` | `profile:read`, `profile:update`, `delivery:work`. Granted by an administrator when the application is approved, and removed on rejection or suspension. |
-| `super_admin` | All permissions, currently `profile:read`, `profile:update`, `admin:users:manage` |
+| `super_admin` | All permissions, including the platform codes: `admin:dashboard:view`, `admin:users:manage`, `admin:orders:view`, `admin:payments:view`, `admin:coupons:manage`, `admin:commissions:manage`, `admin:audit:view` |
 
 Only `customer` is assigned automatically. Other roles are granted by the phases that need them.
 

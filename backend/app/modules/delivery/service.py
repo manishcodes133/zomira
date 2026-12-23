@@ -37,6 +37,7 @@ from app.modules.delivery.schemas import (
     StatsOut,
 )
 from app.modules.delivery.views import delivery_out, partner_out, partner_review_out
+from app.modules.admin.service import record_audit
 from app.modules.notifications.service import notify
 from app.modules.orders.constants import Actor, OrderStatus, PaymentAttemptStatus, PaymentMethod, PaymentStatus
 from app.modules.orders.lifecycle import transition
@@ -333,6 +334,7 @@ class AdminDeliveryService:
         partner.review_note = None
         partner.reviewed_at = now
         partner.reviewed_by_user_id = admin.id
+        record_audit(self._session, admin.id, "delivery_partner.approve", "delivery_partner", partner.id)
         await grant_role(self._session, user.id, RoleName.DELIVERY_PARTNER)
         notify(self._session, user_id=user.id, kind="delivery.approved", title="Application approved",
                body="You can now go online and receive delivery offers.", now=now, email=True)
@@ -348,6 +350,7 @@ class AdminDeliveryService:
         partner.review_note = reason
         partner.reviewed_at = now
         partner.reviewed_by_user_id = admin.id
+        record_audit(self._session, admin.id, "delivery_partner.reject", "delivery_partner", partner.id, {"reason": reason})
         notify(self._session, user_id=user.id, kind="delivery.rejected", title="Application not approved",
                body=f"Your application was not approved. Reason: {reason}", now=now, email=True)
         await commit_and_publish(self._session)
@@ -362,9 +365,25 @@ class AdminDeliveryService:
         partner.review_note = reason
         partner.reviewed_at = now
         partner.reviewed_by_user_id = admin.id
+        record_audit(self._session, admin.id, "delivery_partner.suspend", "delivery_partner", partner.id, {"reason": reason})
         await revoke_role(self._session, user.id, RoleName.DELIVERY_PARTNER)
         notify(self._session, user_id=user.id, kind="delivery.suspended", title="Account suspended",
                body=f"Your delivery account has been suspended. Reason: {reason}", now=now, email=True)
+        await commit_and_publish(self._session)
+        return partner_review_out(partner, user)
+
+    async def reinstate(self, partner_id: uuid.UUID, admin: User, now: datetime) -> PartnerReviewOut:
+        partner, user = await self._load(partner_id)
+        if partner.status != PartnerStatus.SUSPENDED.value:
+            raise ConflictError("Only a suspended partner can be reinstated.", code="invalid_review_state")
+        partner.status = PartnerStatus.APPROVED.value
+        partner.review_note = None
+        partner.reviewed_at = now
+        partner.reviewed_by_user_id = admin.id
+        record_audit(self._session, admin.id, "delivery_partner.reinstate", "delivery_partner", partner.id)
+        await grant_role(self._session, user.id, RoleName.DELIVERY_PARTNER)
+        notify(self._session, user_id=user.id, kind="delivery.approved", title="Account reinstated",
+               body="Your delivery account is active again.", now=now, email=True)
         await commit_and_publish(self._session)
         return partner_review_out(partner, user)
 

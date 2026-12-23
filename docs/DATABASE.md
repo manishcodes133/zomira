@@ -173,6 +173,13 @@ Roles: `customer`, `restaurant_owner`, `restaurant_staff`, `delivery_partner`, `
 
 The seed is written as SQL inside the migration, so it does not depend on application code. If you add a permission code to `app/core/permissions.py`, add it in a new migration as well.
 
+### Platform tables (revision `4df9c3dc9715`)
+
+- `platform_settings`: key (primary key), JSONB `value`, `updated_at`, `updated_by_user_id`. Holds `default_commission_percent`.
+- `restaurant_commissions`: `restaurant_id` (primary key, cascades on delete), `percent` as `NUMERIC(5,2)` with a check between 0 and 100, `updated_at`, `updated_by_user_id`. A missing row means the restaurant uses the platform default.
+
+The same revision inserts the six `admin:*` permission codes and grants them to `super_admin`. Its downgrade removes them.
+
 ## Conventions
 
 - **Primary keys**: UUID for all entities.

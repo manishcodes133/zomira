@@ -12,6 +12,13 @@ const RestaurantListPage = lazy(() => import('@/features/restaurants/RestaurantL
 const NewRestaurantPage = lazy(() => import('@/features/restaurants/NewRestaurantPage'))
 const RestaurantDetailPage = lazy(() => import('@/features/restaurants/RestaurantDetailPage'))
 const ReviewQueuePage = lazy(() => import('@/features/admin/ReviewQueuePage'))
+const AdminDashboardPage = lazy(() => import('@/features/admin/platform/AdminDashboardPage'))
+const AdminPartnersPage = lazy(() => import('@/features/admin/platform/AdminPartnersPage'))
+const AdminUsersPage = lazy(() => import('@/features/admin/platform/AdminUsersPage'))
+const AdminCouponsPage = lazy(() => import('@/features/admin/platform/AdminCouponsPage'))
+const AdminCommissionsPage = lazy(() => import('@/features/admin/platform/AdminCommissionsPage'))
+const AdminMonitorPage = lazy(() => import('@/features/admin/platform/AdminMonitorPage'))
+const AdminAuditPage = lazy(() => import('@/features/admin/platform/AdminAuditPage'))
 const MenuPage = lazy(() => import('@/features/menu/MenuPage'))
 const RestaurantsPage = lazy(() => import('@/features/discovery/RestaurantsPage'))
 const RestaurantProfilePage = lazy(() => import('@/features/discovery/RestaurantProfilePage'))
@@ -89,6 +96,34 @@ const router = createBrowserRouter([
       {
         element: <ProtectedRoute requiredPermission="admin:restaurants:review" />,
         children: [{ path: 'admin/restaurants', element: withSuspense(<ReviewQueuePage />) }],
+      },
+      {
+        element: <ProtectedRoute requiredPermission="admin:dashboard:view" />,
+        children: [{ path: 'admin/dashboard', element: withSuspense(<AdminDashboardPage />) }],
+      },
+      {
+        element: <ProtectedRoute requiredPermission="admin:delivery_partners:review" />,
+        children: [{ path: 'admin/partners', element: withSuspense(<AdminPartnersPage />) }],
+      },
+      {
+        element: <ProtectedRoute requiredPermission="admin:users:manage" />,
+        children: [{ path: 'admin/users', element: withSuspense(<AdminUsersPage />) }],
+      },
+      {
+        element: <ProtectedRoute requiredPermission="admin:coupons:manage" />,
+        children: [{ path: 'admin/coupons', element: withSuspense(<AdminCouponsPage />) }],
+      },
+      {
+        element: <ProtectedRoute requiredPermission="admin:commissions:manage" />,
+        children: [{ path: 'admin/commissions', element: withSuspense(<AdminCommissionsPage />) }],
+      },
+      {
+        element: <ProtectedRoute requiredPermission="admin:orders:view" />,
+        children: [{ path: 'admin/monitor', element: withSuspense(<AdminMonitorPage />) }],
+      },
+      {
+        element: <ProtectedRoute requiredPermission="admin:audit:view" />,
+        children: [{ path: 'admin/audit', element: withSuspense(<AdminAuditPage />) }],
       },
       { path: '*', element: <NotFoundPage /> },
     ],

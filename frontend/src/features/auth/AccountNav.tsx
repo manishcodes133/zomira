@@ -55,6 +55,11 @@ export function AccountNav() {
           </span>
         )}
       </Link>
+      {user.permissions.includes('admin:dashboard:view') && (
+        <Link to="/admin/dashboard" className="rounded-lg px-3 py-2 hover:bg-background">
+          Admin
+        </Link>
+      )}
       <Link to="/account" className="rounded-lg px-3 py-2 hover:bg-background">
         Account
       </Link>
